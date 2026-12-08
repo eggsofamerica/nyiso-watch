@@ -104,12 +104,21 @@ def nyca_hourly(load):
     l = l[l["count"] >= 11].rename(columns={"sum": "v"})
     return hourly(l, "v")
 
+FUELS = ["Dual Fuel", "Natural Gas", "Nuclear", "Other Fossil Fuels", "Other Renewables", "Wind", "Hydro"]
+ZC_FUELS = ["Wind", "Hydro", "Nuclear", "Other Renewables", "Solar"]
+
+def fuel_wide(F):
+    """5-minute fuel mix as columns. 'Solar' is optional: NYISO's file may add it as its own category."""
+    w = F.pivot_table(index="ts", columns="fuel", values="v", aggfunc="mean")
+    if "Solar" in w: w["Solar"] = w["Solar"].fillna(0)
+    return w.dropna(subset=[c for c in FUELS if c in w])
+
 IMPORTS = {"Hydro-Québec": ["SCH - HQ - NY", "SCH - HQ_CEDARS", "SCH - HQ_CHPE"], "Ontario": ["SCH - OH - NY"],
            "PJM": ["SCH - PJ - NY", "SCH - PJM_HTP", "SCH - PJM_NEPTUNE", "SCH - PJM_VFT"],
            "New England": ["SCH - NE - NY", "SCH - NPX_1385", "SCH - NPX_CSC"]}
 LINES = {"CHPE": "SCH - HQ_CHPE", "Neptune": "SCH - PJM_NEPTUNE", "Cross-Sound": "SCH - NPX_CSC"}
 MIX = {"Gas & dual fuel": ["Natural Gas", "Dual Fuel"], "Nuclear": ["Nuclear"], "Hydro": ["Hydro"], "Wind": ["Wind"],
-       "Other renewables": ["Other Renewables"], "Other fossil": ["Other Fossil Fuels"]}
+       "Solar": ["Solar"], "Other renewables": ["Other Renewables"], "Other fossil": ["Other Fossil Fuels"]}
 
 def day_stats(D, label, end):
     r1 = lambda v, n=0: None if v is None or pd.isna(v) else round(float(v), n)
@@ -125,13 +134,13 @@ def day_stats(D, label, end):
                            "min_mw": r1(mn.v), "min_at": f"{mn.h:%-I%p}"}
     F = cut(day("fuel", D))
     if F is not None and len(F):
-        w = F.pivot_table(index="ts", columns="fuel", values="v", aggfunc="mean").dropna()
+        w = fuel_wide(F)
         w = w[(w.index > pd.Timestamp(D)) & (w.index <= end)]
         if len(w):
-            tot = w.sum(axis=1).sum(); mix = {k: r1(w[[c for c in v if c in w]].sum(axis=1).sum() / tot, 3) for k, v in MIX.items()}
+            tot = w.sum(axis=1).sum(); mix = {k: r1(w[[c for c in v if c in w]].sum(axis=1).sum() / tot, 3) for k, v in MIX.items() if any(c in w for c in v)}
             hrs = len(w) / 12
             out["gen"] = {"energy_gwh": r1(w.sum(axis=1).mean() * hrs / 1000, 1), "mix": mix,
-                          "zero_carbon": r1(sum(mix[k] for k in ("Nuclear", "Hydro", "Wind", "Other renewables")), 3)}
+                          "zero_carbon": r1(sum(mix.get(k, 0) for k in ("Nuclear", "Hydro", "Wind", "Solar", "Other renewables")), 3)}
     X = cut(day("flows", D))
     if X is not None and len(X):
         X = X[(X.ts > pd.Timestamp(D)) & (X.ts <= end)]
@@ -334,10 +343,21 @@ def main(sp, cp, op, now):
     # ---- fuel mix
     F = data["fuel"]
     if F is not None:
-        w = F.pivot_table(index="ts", columns="fuel", values="v", aggfunc="mean").dropna()
-        tot = w.sum(axis=1); zc = w[["Wind", "Hydro", "Nuclear", "Other Renewables"]].sum(axis=1)
+        w = fuel_wide(F)
+        tot = w.sum(axis=1); zc = w[[c for c in ZC_FUELS if c in w]].sum(axis=1)
         s = pd.DataFrame({"ts": w.index, "wind": w["Wind"].values, "oren": w["Other Renewables"].values,
-                          "nuc": w["Nuclear"].values, "zc": (zc / tot).values, "gas": ((w["Natural Gas"] + w["Dual Fuel"]) / tot).values})
+                          "nuc": w["Nuclear"].values, "zc": (zc / tot).values, "gas": ((w["Natural Gas"] + w["Dual Fuel"]) / tot).values,
+                          "solar": (w["Solar"].values if "Solar" in w else float("nan"))})
+        if "Solar" in w and w["Solar"].sum() > 0:
+            if "solar_h" not in R:  # first time NYISO reports solar on its own: start the record quietly, note it once
+                sh = hourly(s.dropna(subset=["solar"]), "solar"); sh = sh[sh.h < end]
+                if len(sh):
+                    pk = sh.loc[sh.v.idxmax()]; R["solar_h"] = [round(float(pk.v), 3), pk.h.isoformat(timespec="minutes")]
+                    first = w[w["Solar"] > 0].index.min()
+                    alert("solar_split", 0, "record", "NYISO now reports grid solar separately",
+                          f"NYISO's real-time fuel mix began listing Solar as its own category (first seen {first:%b %-d, %-I:%M%p}). Grid-scale solar moves out of 'Other Renewables' from here on, so the Other Renewables record is no longer comparable. Grid-scale solar now has its own record, starting at {mw(pk.v)}.", first, "notable")
+            else:
+                for r in new(hourly(s.dropna(subset=["solar"]), "solar")).itertuples(): record("solar_h", r.v, r.h, lambda a, b: a > b, "hourly grid-scale solar output", mw)
         for col, key, lab, fm in (("wind", "wind_h", "hourly wind output", mw), ("oren", "oren_h", "hourly 'Other Renewables' (grid solar, etc.) output", mw),
                                   ("zc", "zc_share_h", "zero-carbon share of generation (post-Indian Point)", pctf)):
             for r in new(hourly(s, col)).itertuples(): record(key, r.v, r.h, lambda a, b: a > b, lab, fm)
@@ -383,9 +403,9 @@ def main(sp, cp, op, now):
     if st.get("daily_done") != str(yday) and now.hour >= 1:
         fy = days("fuel", yday, yday)
         if fy is not None:
-            w = fy.pivot_table(index="ts", columns="fuel", values="v", aggfunc="mean").dropna()
+            w = fuel_wide(fy)
             if len(w) > 260:
-                tot = w.sum(axis=1); zc = w[["Wind", "Hydro", "Nuclear", "Other Renewables"]].sum(axis=1)
+                tot = w.sum(axis=1); zc = w[[c for c in ZC_FUELS if c in w]].sum(axis=1)
                 record("wind_d", w["Wind"].mean() * 24, pd.Timestamp(yday), lambda a, b: a > b, "daily wind energy", lambda v: f"{v:,.0f} MWh", 0)
                 record("zc_share_d", zc.sum() / tot.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily zero-carbon share (post-Indian Point)", pctf, 0)
         b = days("btm", yday, yday)
@@ -394,7 +414,7 @@ def main(sp, cp, op, now):
             if len(bh):
                 pk = bh.loc[bh.v.idxmax()]; record("btm_h", pk.v, pk.h, lambda a, b: a > b, "behind-the-meter solar (NYISO estimate)", mw, 0)
                 if fy is not None:
-                    fw = hourly(fy[fy.fuel.isin(["Wind", "Other Renewables"])].groupby("ts").v.sum().reset_index(), "v")
+                    fw = hourly(fy[fy.fuel.isin(["Wind", "Other Renewables", "Solar"])].groupby("ts").v.sum().reset_index(), "v")
                     ws = fw.merge(bh, on="h"); ws["t"] = ws.v_x + ws.v_y
                     if len(ws):
                         p2 = ws.loc[ws.t.idxmax()]; record("ws_h", p2.t, p2.h, lambda a, b: a > b, "wind + solar incl. behind-the-meter", mw, 0)

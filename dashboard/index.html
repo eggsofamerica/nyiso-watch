@@ -19,7 +19,7 @@
   --major: #c0352b;
   --record: #6a4cd3;
   --notable: #b2730f;
-  --c-gas: #c47f2c; --c-nuc: #7356c9; --c-hydro: #2b78bd; --c-wind: #2f9d96; --c-oren: #7fa82e; --c-ofos: #7d838c; --c-btm: #d4a72c;
+  --c-hydro: #257de0; --c-gas: #f47230; --c-wind: #00b894; --c-solar: #f2a600; --c-btm: #ee7fac; --c-oren: #008a17; --c-nuc: #6a4ce2; --c-ofos: #ec4647;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
   --f-body: "IBM Plex Sans", system-ui, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -28,12 +28,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f151d; --surface: #17202b; --ink: #e6ebf2; --muted: #93a0b2; --line: #283444;
-    --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
+    --c-hydro: #338ced; --c-gas: #e76624; --c-wind: #00a888; --c-solar: #d28e05; --c-btm: #e24d8b; --c-oren: #0aac23; --c-nuc: #9887ef; --c-ofos: #eb6263; --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f151d; --surface: #17202b; --ink: #e6ebf2; --muted: #93a0b2; --line: #283444;
-  --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
+  --c-hydro: #338ced; --c-gas: #e76624; --c-wind: #00a888; --c-solar: #d28e05; --c-btm: #e24d8b; --c-oren: #0aac23; --c-nuc: #9887ef; --c-ofos: #eb6263; --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -88,7 +88,7 @@ table.cmp tr.grp td { font: 500 12px var(--f-mono); color: var(--ink); text-tran
 th .sub2 { display: block; text-transform: none; letter-spacing: 0; font: 400 11px var(--f-body); color: var(--muted); }
 table.cmp th { white-space: normal; }
 td .sub2 { display: block; font-size: 12px; color: var(--muted); font-family: var(--f-body); }
-.mixbar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--line); }
+.mixbar { display: flex; gap: 2px; height: 14px; border-radius: 3px; overflow: hidden; background: var(--surface); }
 .mixbar span { display: block; height: 100%; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -222,7 +222,7 @@ a { color: var(--accent); }
     nyca_load_h: ["All-time NYCA load (hourly)", "mw"], nyca_winter_load_h: ["Winter NYCA load (hourly)", "mw"],
     nyc_load_h: ["NYC (Zone J) load", "mw"], midday_low_load_h: ["Lowest midday NYCA load (10am–4pm, since 2015)", "mw"],
     wind_h: ["Wind output (hourly)", "mw"], wind_d: ["Wind energy (one day)", "mwh"],
-    oren_h: ["Other Renewables, incl. grid solar (hourly)", "mw"], btm_h: ["Behind-the-meter solar (NYISO estimate)", "mw"],
+    oren_h: ["Other Renewables (included grid solar until NYISO split it out)", "mw"], solar_h: ["Grid-scale solar (hourly)", "mw"], btm_h: ["Behind-the-meter solar (NYISO estimate)", "mw"],
     ws_h: ["Wind + solar incl. behind-the-meter (hourly)", "mw"], zc_share_h: ["Zero-carbon share, hourly (since May 2021)", "pct"],
     zc_share_d: ["Zero-carbon share, daily (since May 2021)", "pct"]
   };
@@ -283,7 +283,7 @@ a { color: var(--accent); }
   }
 
 
-  const MIXC = {"Gas & dual fuel": "--c-gas", "Nuclear": "--c-nuc", "Hydro": "--c-hydro", "Wind": "--c-wind", "Other renewables": "--c-oren", "Behind-the-meter solar": "--c-btm", "Other fossil": "--c-ofos"};
+  const MIXC = {"Hydro": "--c-hydro", "Gas & dual fuel": "--c-gas", "Wind": "--c-wind", "Solar": "--c-solar", "Behind-the-meter solar": "--c-btm", "Other renewables": "--c-oren", "Nuclear": "--c-nuc", "Other fossil": "--c-ofos"};
   const n0 = (v) => v == null ? "—" : Math.round(v).toLocaleString("en-US");
   const usd = (v) => v == null ? "—" : "$" + Number(v).toFixed(2);
   const pc = (v) => v == null ? "—" : (v * 100).toFixed(1) + "%";
@@ -314,10 +314,11 @@ a { color: var(--accent); }
     row1("Fuel mix", (d) => { const td = el("td", "num"); const mix = g(d, "gen", "mix"); if (!mix) { td.textContent = "—"; return td; }
       const bar = el("div", "mixbar"); bar.setAttribute("role", "img");
       bar.setAttribute("aria-label", Object.entries(mix).map(([k, v]) => k + " " + pc(v)).join(", "));
-      for (const [k, v] of Object.entries(mix)) { if (!v) continue; const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + (MIXC[k] || "--muted") + ")"; sp.title = k + " " + pc(v); bar.appendChild(sp); }
+      for (const [k, cv] of Object.entries(MIXC)) { const v = mix[k]; if (!v) continue; const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + cv + ")"; sp.title = k + " " + pc(v); bar.appendChild(sp); }
       td.appendChild(bar); return td; });
     const hasB = !!(g(y, "gen", "with_btm") || g(y, "load", "with_btm"));
-    for (const k of Object.keys(MIXC)) { if (k === "Behind-the-meter solar") continue; row1(k, (d) => cell(pc(g(d, "gen", "mix", k)), hasB && g(d, "gen", "with_btm", "mix", k) != null ? "incl. BTM: " + pc(g(d, "gen", "with_btm", "mix", k)) : "")); }
+    const hasS = g(y, "gen", "mix", "Solar") != null;
+    for (const k of Object.keys(MIXC)) { if (k === "Behind-the-meter solar" || (k === "Solar" && !hasS)) continue; row1(k === "Solar" ? "Solar (grid-scale)" : k, (d) => cell(pc(g(d, "gen", "mix", k)), hasB && g(d, "gen", "with_btm", "mix", k) != null ? "incl. BTM: " + pc(g(d, "gen", "with_btm", "mix", k)) : "")); }
     row1("Zero-carbon share", (d) => { const z = g(d, "gen", "with_btm", "zero_carbon"); return cell(pc(g(d, "gen", "zero_carbon")), z != null ? "incl. BTM: " + pc(z) : ""); });
     grp(yb, "Behind-the-meter (BTM) solar", 2);
     row1("BTM solar peak", (d) => cell(d.btm_peak ? n0(d.btm_peak.mw) + " MW" : "—", d.btm_peak ? d.btm_peak.at + " · " + d.btm_peak.gwh + " GWh" : "not yet posted"));
@@ -345,7 +346,7 @@ a { color: var(--accent); }
     row1("Day-ahead avg, Zone J", (d) => cell(usd(g(d, "da", "avg_J")), d.rt && d.da && d.da.avg_J != null ? "real-time " + usd(d.rt.avg_J) : ""));
     row1("Day-ahead avg, Zone A", (d) => cell(usd(g(d, "da", "avg_A")), d.rt && d.da && d.da.avg_A != null ? "real-time " + usd(d.rt.avg_A) : ""));
     const lg = $("mixlegend"); lg.replaceChildren();
-    for (const [k, v] of Object.entries(MIXC)) { if (k === "Behind-the-meter solar" && !hasB) continue; const sp = el("span"); const i = el("i"); i.style.background = "var(" + v + ")"; sp.appendChild(i); sp.appendChild(document.createTextNode(k)); lg.appendChild(sp); }
+    for (const [k, v] of Object.entries(MIXC)) { if ((k === "Behind-the-meter solar" && !hasB) || (k === "Solar" && !hasS)) continue; const sp = el("span"); const i = el("i"); i.style.background = "var(" + v + ")"; sp.appendChild(i); sp.appendChild(document.createTextNode(k)); lg.appendChild(sp); }
   }
 
 
