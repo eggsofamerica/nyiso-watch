@@ -49,8 +49,24 @@ def day(k, D):
         if z is None: return None
         try: raw = zipfile.ZipFile(io.BytesIO(z)).read(f"{D:%Y%m%d}{s}.csv")
         except Exception: return None
-    try: return norm(k, raw)
+    try: o = norm(k, raw)
     except Exception: return None
+    if k == "fuel" and D >= SOLAR_SPLIT and not (o.fuel == "Solar").any(): o = add_solar(o, D)
+    return o
+
+# Since Nov 23, 2026 NYISO's data-site fuel mix leaves grid solar out entirely ('Other Renewables' no longer includes it).
+# The dashboard's file on oasis-postings carries it as 'Solar'; every other category there matches the data site exactly.
+SOLAR_SPLIT = dt.date(2026, 11, 23)
+OASIS = "https://oasis-postings.prod.nysdi.com/RT_FUEL_MIX/CSV"
+
+def add_solar(o, D):
+    raw = get(f"{OASIS}/{D:%Y/%m/%d}/rtfuelmix-{D:%Y%m%d}.csv")
+    if raw is None: return o
+    try: s = norm("fuel", raw)
+    except Exception: return o
+    s = s[s.fuel.str.strip() == "Solar"].assign(fuel="Solar")
+    s = s[s.ts.isin(set(o.ts))]  # only intervals the main file has, so totals stay consistent
+    return pd.concat([o, s], ignore_index=True)
 
 def days(k, d0, d1):
     out = [day(k, d0 + dt.timedelta(i)) for i in range((d1 - d0).days + 1)]
@@ -349,16 +365,13 @@ def main(sp, cp, op, now):
                           "nuc": w["Nuclear"].values, "zc": (zc / tot).values, "gas": ((w["Natural Gas"] + w["Dual Fuel"]) / tot).values,
                           "solar": (w["Solar"].values if "Solar" in w else float("nan"))})
         if "Solar" in w and w["Solar"].sum() > 0:
-            if "solar_h" not in R:  # first time NYISO reports solar on its own: start the record quietly, note it once
+            if "solar_h" not in R:  # no solar record yet: start it quietly from complete hours
                 sh = hourly(s.dropna(subset=["solar"]), "solar"); sh = sh[sh.h < end]
                 if len(sh):
                     pk = sh.loc[sh.v.idxmax()]; R["solar_h"] = [round(float(pk.v), 3), pk.h.isoformat(timespec="minutes")]
-                    first = w[w["Solar"] > 0].index.min()
-                    alert("solar_split", 0, "record", "NYISO now reports grid solar separately",
-                          f"NYISO's real-time fuel mix began listing Solar as its own category (first seen {first:%b %-d, %-I:%M%p}). Grid-scale solar moves out of 'Other Renewables' from here on, so the Other Renewables record is no longer comparable. Grid-scale solar now has its own record, starting at {mw(pk.v)}.", first, "notable")
             else:
                 for r in new(hourly(s.dropna(subset=["solar"]), "solar")).itertuples(): record("solar_h", r.v, r.h, lambda a, b: a > b, "hourly grid-scale solar output", mw)
-        for col, key, lab, fm in (("wind", "wind_h", "hourly wind output", mw), ("oren", "oren_h", "hourly 'Other Renewables' (grid solar, etc.) output", mw),
+        for col, key, lab, fm in (("wind", "wind_h", "hourly wind output", mw), ("oren", "oren_h", "hourly 'Other Renewables' output (grid solar excluded since Nov 23, 2026)", mw),
                                   ("zc", "zc_share_h", "zero-carbon share of generation (post-Indian Point)", pctf)):
             for r in new(hourly(s, col)).itertuples(): record(key, r.v, r.h, lambda a, b: a > b, lab, fm)
         n5 = s.set_index("ts").nuc; drop = n5 - n5.rolling("20min").max()
