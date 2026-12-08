@@ -207,6 +207,45 @@ def today_ahead(D):
                          "min": r1(mn.lbmp), "min_zone": ZN[mn.zone].split()[0], "min_at": f"{mn.ts:%-I%p}"}
     return out
 
+CHPE, CHPE_MW = "SCH - HQ_CHPE", 1250.0
+
+def chpe_stats(today):
+    """CHPE performance from NYISO scheduled flows: yesterday, month to date, last 30 days, since first flow, by month and by day."""
+    r1 = lambda v, n=0: None if v is None or pd.isna(v) else round(float(v), n)
+    ms, m = [], dt.date(2026, 4, 1)
+    while m <= today.replace(day=1): ms.append(m); m = (m + dt.timedelta(32)).replace(day=1)
+    with ThreadPoolExecutor(6) as ex: fr = [x for x in ex.map(lambda x: month("flows", x), ms) if x is not None]
+    if not fr: return None
+    X = pd.concat(fr); X = X[X.iface == CHPE].drop_duplicates("ts").sort_values("ts")
+    X = X.assign(d=(X.ts - pd.Timedelta(seconds=1)).dt.date)
+    X = X[X.d < today]
+    pos = X[X.v > 0]
+    if not len(pos): return None
+    first = pos.d.min(); X = X[X.d >= first]
+    def agg(g):
+        n = len(g)
+        return {"gwh": r1(g.v.clip(lower=0).sum() / 12 / 1000, 1), "avg_mw": r1(g.v.mean()), "cf": r1(g.v.mean() / CHPE_MW, 3),
+                "full_h": r1((g.v >= CHPE_MW - 10).sum() / 12, 1), "zero_h": r1((g.v <= 0).sum() / 12, 1),
+                "derate_h": r1((g.lim < CHPE_MW - 10).sum() / 12, 1), "min_lim": r1(g.lim.min()), "hours": r1(n / 12, 1)}
+    yd = today - dt.timedelta(1)
+    out = {"first_flow": str(first), "rated_mw": CHPE_MW}
+    Y = X[X.d == yd]
+    if len(Y):
+        out["yesterday"] = agg(Y)
+        L = day("load", yd)
+        if L is not None and len(L):
+            j = L[L.zone == "N.Y.C."].v.mean() * 24 / 1000
+            if j: out["yesterday"]["share_j"] = r1(out["yesterday"]["gwh"] / j, 3)
+    mt = X[X.d >= today.replace(day=1)] if today.day > 1 else X[X.d >= yd.replace(day=1)]
+    if len(mt): out["mtd"] = agg(mt); out["mtd"]["label"] = f"{(today if today.day > 1 else yd):%B}"
+    out["r30"] = agg(X[X.d >= today - dt.timedelta(30)])
+    out["since"] = agg(X)
+    out["months"] = [dict(m=str(k), **agg(g)) for k, g in X.groupby(X.ts.dt.to_period("M"))]
+    dd = X[X.d >= today - dt.timedelta(45)]
+    out["days"] = [{"d": str(k), "gwh": r1(g.v.clip(lower=0).sum() / 12 / 1000, 2), "cf": r1(g.v.mean() / CHPE_MW, 3),
+                    "min_lim": r1(g.lim.min())} for k, g in dd.groupby("d")]
+    return out
+
 def main(sp, cp, op, now):
     st, cal = json.load(open(sp)), json.load(open(cp))
     R, cool = st["records"], st.setdefault("cooldown", {})
@@ -411,6 +450,11 @@ def main(sp, cp, op, now):
         daily = {"asof": now.isoformat(timespec="minutes"), "today": today_ahead(today), "yesterday": day_stats(today - dt.timedelta(1), "Yesterday", end)}
     except Exception as ex:
         daily = {"asof": now.isoformat(timespec="minutes"), "error": str(ex)[:200]}
+    try:
+        c = chpe_stats(now.date())
+        if c: daily["chpe"] = c
+    except Exception as ex:
+        daily["chpe_error"] = str(ex)[:200]
     json.dump({"window": [str(cur), str(end)], "alerts": alerts, "watch": watch[:8], "summary": summ, "daily": daily}, open(op, "w"), indent=1)
     print(json.dumps({"alerts": len(alerts), "watch": len(watch), "window": [str(cur), str(end)]}))
 

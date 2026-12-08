@@ -103,6 +103,22 @@ td .sub2 { display: block; font-size: 12px; color: var(--muted); font-family: va
 .runmsg:empty { display: none; }
 .alerthead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
 .dlmsg { font-size: 12px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tile .k { font: 500 11px var(--f-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.tile .v { font: 500 26px/1.15 var(--f-mono); font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 12px; color: var(--muted); }
+h3 { font: 600 15px var(--f-display); margin: 18px 0 0; }
+.chart { position: relative; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 4px; }
+.chart svg { display: block; width: 100%; }
+.chart .gl { stroke: var(--line); stroke-width: 1; }
+.chart .ax { fill: var(--muted); font: 11px var(--f-mono); }
+.chart .bar { fill: var(--accent); }
+.chart .bar.dim { fill: var(--accent); opacity: .45; }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + .bar, .chart .hit.on + .bar { opacity: .75; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); font: 12px/1.35 var(--f-body); padding: 6px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -100%); margin-top: -8px; z-index: 2; }
+.tip[hidden] { display: none; }
 footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
 a { color: var(--accent); }
 @media (max-width: 420px) { h1 { font-size: 26px; } .card .when { white-space: normal; } }
@@ -143,6 +159,24 @@ a { color: var(--accent); }
       </table>
     </div>
     <div class="legend" id="mixlegend"></div>
+  </section>
+
+  <section id="chpe">
+    <h2>CHPE performance</h2>
+    <p class="sub" id="chpesub">Champlain Hudson Power Express: 1,250 MW from Québec into New York City (Zone J). From NYISO's scheduled flows. Capacity factor is average flow divided by 1,250 MW.</p>
+    <div class="tiles" id="chpetiles"><div class="empty">Loading…</div></div>
+    <div class="tablewrap">
+      <table class="cmp one"><tbody id="chpetable"></tbody></table>
+    </div>
+    <h3>Daily capacity factor, last 45 days</h3>
+    <div class="chart" id="chpedaily"></div>
+    <div class="notes">Lighter bars are days when NYISO cut CHPE's scheduling limit below 1,250 MW. Tap or hover a bar for details.</div>
+    <h3>Energy delivered by month</h3>
+    <div class="chart" id="chpemonthly"></div>
+    <details>
+      <summary>Monthly numbers</summary>
+      <div class="tablewrap"><table><thead><tr><th>Month</th><th class="num">GWh</th><th class="num">Capacity factor</th><th class="num">Hours at full</th><th class="num">Hours at zero</th><th class="num">Hours below 1,250 MW limit</th></tr></thead><tbody id="chpemtable"></tbody></table></div>
+    </details>
   </section>
 
   <section id="records">
@@ -383,6 +417,80 @@ a { color: var(--accent); }
     });
   }
 
+
+  // ---- CHPE performance
+  const pct0 = (v) => v == null ? "—" : Math.round(v * 100) + "%";
+  const h1 = (v) => v == null ? "—" : (Math.round(v * 10) / 10).toLocaleString("en-US");
+  let chpeData = null;
+  function barPath(x, y0, w, h, r) {
+    if (h <= 0) return "";
+    r = Math.min(r, w / 2, h);
+    const y = y0 - h;
+    return `M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y0}Z`;
+  }
+  function barChart(box, rows, opt) {
+    box.replaceChildren();
+    if (!rows.length) { box.appendChild(el("div", "notes", "No data yet.")); return; }
+    const W = Math.max(260, box.clientWidth - 16), H = 150, L = 40, R = 6, T = 8, B = 20;
+    const max = opt.max || Math.max(...rows.map((r) => r.v)) * 1.08 || 1;
+    const ns = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opt.label });
+    const ys = (v) => T + (H - T - B) * (1 - v / max);
+    for (const t of opt.ticks(max)) {
+      svg.appendChild(mk("line", { x1: L, x2: W - R, y1: ys(t), y2: ys(t), class: "gl" }));
+      const tx = mk("text", { x: L - 6, y: ys(t) + 4, "text-anchor": "end", class: "ax" }); tx.textContent = opt.fmtTick(t); svg.appendChild(tx);
+    }
+    const n = rows.length, slot = (W - L - R) / n, gap = Math.min(2, slot * 0.2), bw = Math.max(1, slot - gap);
+    const tip = el("div", "tip"); tip.hidden = true;
+    rows.forEach((r, i) => {
+      const x = L + i * slot + gap / 2, h = (H - T - B) - (ys(Math.max(0, r.v)) - T);
+      const hit = mk("rect", { x: L + i * slot, y: T, width: slot, height: H - T - B, class: "hit" });
+      const bar = mk("path", { d: barPath(x, H - B, bw, h, Math.min(4, bw / 2)), class: "bar" + (r.dim ? " dim" : "") });
+      const show = () => { hit.classList.add("on"); tip.textContent = opt.tip(r); tip.hidden = false;
+        const cx = (x + bw / 2) / W * (box.clientWidth - 16) + 8, tw = tip.offsetWidth / 2 + 4; tip.style.left = Math.min(Math.max(cx, tw), box.clientWidth - tw) + "px"; tip.style.top = (ys(Math.max(0, r.v)) / H * H + 8) + "px"; };
+      const hide = () => { hit.classList.remove("on"); tip.hidden = true; };
+      hit.addEventListener("pointerenter", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
+      svg.appendChild(hit); svg.appendChild(bar);
+    });
+    for (const i of opt.xlabels(n)) {
+      const tx = mk("text", { x: L + i * slot + slot / 2, y: H - 5, "text-anchor": i === 0 ? "start" : i === n - 1 ? "end" : "middle", class: "ax" });
+      tx.textContent = rows[i].x; svg.appendChild(tx);
+    }
+    box.appendChild(svg); box.appendChild(tip);
+  }
+  const shortDate = (s) => new Date(s + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const monthName = (s) => new Date(s + "-15T12:00").toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+  function renderChpe() {
+    const c = chpeData, tiles = $("chpetiles"), tb = $("chpetable"); tiles.replaceChildren(); tb.replaceChildren();
+    if (!c) { tiles.appendChild(el("div", "empty", "No CHPE data yet. It fills in at the next check.")); return; }
+    $("chpesub").textContent = "Champlain Hudson Power Express: 1,250 MW from Québec into New York City (Zone J). From NYISO's scheduled flows since the first flow on " + fmtD(c.first_flow + "T12:00", false) + ". Capacity factor is average flow divided by 1,250 MW.";
+    const tile = (k, o, extra) => { const t = el("div", "tile"); t.appendChild(el("span", "k", k)); t.appendChild(el("span", "v", o ? pct0(o.cf) : "—")); t.appendChild(el("span", "s", o ? h1(o.gwh) + " GWh" + (extra ? " · " + extra : "") : "")); tiles.appendChild(t); };
+    tile("Yesterday", c.yesterday, c.yesterday && c.yesterday.share_j != null ? pct0(c.yesterday.share_j) + " of NYC load" : "");
+    tile((c.mtd && c.mtd.label) || "This month", c.mtd);
+    tile("Last 30 days", c.r30);
+    tile("Since first flow", c.since);
+    const y = c.yesterday || {};
+    const row = (k, v, sub) => { const tr = el("tr"); tr.appendChild(el("td", "", k)); tr.appendChild(cell(v, sub)); tb.appendChild(tr); };
+    const g = el("tr", "grp"); const gt = el("td", "", "Yesterday"); gt.colSpan = 2; g.appendChild(gt); tb.appendChild(g);
+    row("Average flow", y.avg_mw == null ? "—" : n0(y.avg_mw) + " MW");
+    row("Hours at full output", h1(y.full_h), "of 24");
+    row("Hours at zero", h1(y.zero_h));
+    row("Hours with limit below 1,250 MW", h1(y.derate_h), y.derate_h ? "lowest limit " + n0(y.min_lim) + " MW" : "");
+    row("Share of NYC (Zone J) load", pct0(y.share_j));
+    const days = (c.days || []).map((d) => ({ x: shortDate(d.d), v: d.cf, dim: d.min_lim != null && d.min_lim < 1240, d }));
+    barChart($("chpedaily"), days, { label: "CHPE daily capacity factor, last 45 days", max: 1, ticks: () => [0, 0.5, 1], fmtTick: (t) => Math.round(t * 100) + "%",
+      xlabels: (n) => n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [...Array(n).keys()],
+      tip: (r) => r.x + ": " + pct0(r.d.cf) + " · " + h1(r.d.gwh) + " GWh" + (r.dim ? " · limit cut to " + n0(r.d.min_lim) + " MW" : "") });
+    const mons = (c.months || []).map((m) => ({ x: monthName(m.m), v: m.gwh, m }));
+    barChart($("chpemonthly"), mons, { label: "CHPE energy delivered by month", ticks: (mx) => { const st = mx > 600 ? 250 : mx > 300 ? 100 : 50; const a = []; for (let t = 0; t <= mx; t += st) a.push(t); return a; }, fmtTick: (t) => t + "",
+      xlabels: (n) => n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [...Array(n).keys()],
+      tip: (r) => r.x + ": " + h1(r.m.gwh) + " GWh · " + pct0(r.m.cf) + " capacity factor" });
+    const mt = $("chpemtable"); mt.replaceChildren();
+    for (const m of (c.months || []).slice().reverse()) { const tr = el("tr"); tr.appendChild(el("td", "", monthName(m.m)));
+      for (const v of [h1(m.gwh), pct0(m.cf), h1(m.full_h), h1(m.zero_h), h1(m.derate_h)]) tr.appendChild(el("td", "num", v)); mt.appendChild(tr); }
+  }
+  let rsz = null; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { if (chpeData) renderChpe(); }, 200); });
+
   claude.use("db").then((db) => {
     if (!db) { $("lastrun").textContent = "Sign in to see alerts"; $("feed").replaceChildren(el("div", "empty", "Alerts need a signed-in view of this page.")); return; }
     const timer = setTimeout(() => { $("lastrun").textContent = "Can't reach the alert store yet"; }, 10000);
@@ -393,7 +501,7 @@ a { color: var(--accent); }
     }, (e) => { clearTimeout(timer); $("feed").replaceChildren(el("div", "empty", "Couldn't load alerts (" + e.code + ").")); });
     db.collection("examples").orderBy("ts", "desc").limit(50).onSnapshot((s) => renderFeed($("exfeed"), s.docs, "No examples stored."), () => {});
     db.doc("state/main").onSnapshot((s) => renderRecords(s.exists ? (s.data() || {}).records : null), () => {});
-    db.doc("stats/daily").onSnapshot((s) => renderStats(s.exists ? s.data() : null), () => {});
+    db.doc("stats/daily").onSnapshot((s) => { const d = s.exists ? s.data() : null; renderStats(d); chpeData = d && d.chpe; renderChpe(); }, () => {});
     setupDownload(db);
     setupRunNow();
     db.doc("runs/last").onSnapshot((s) => renderRun(s.exists ? s.data() : null), () => {});
