@@ -90,6 +90,21 @@ table.cmp th { white-space: normal; }
 td .sub2 { display: block; font-size: 12px; color: var(--muted); font-family: var(--f-body); }
 .mixbar { display: flex; gap: 2px; height: 14px; border-radius: 3px; overflow: hidden; background: var(--surface); }
 .mixbar span { display: block; height: 100%; }
+.mixbtn { display: block; width: 100%; padding: 4px 0 0; margin: 0; background: none; border: 0; cursor: pointer; text-align: right; color: var(--accent); font: 500 12px var(--f-body); }
+.mixbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mixbtn .hint { display: inline-block; margin-top: 4px; }
+.mixbtn .hint::after { content: " ▸"; }
+.mixbtn[aria-expanded="true"] .hint::after { content: " ▾"; }
+tr.mixexp > td { padding: 4px 12px 12px; background: var(--bg); }
+.mixlist { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content; gap: 6px 10px; align-items: center; font-size: 14px; }
+.mixlist .nm { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.mixlist .nm i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.mixlist .track { height: 10px; }
+.mixlist .fill { height: 100%; border-radius: 0 4px 4px 0; min-width: 0; }
+.mixlist .pv { font: 500 14px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.mixlist .gv { font: 12px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.mixlist .tot { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 6px; display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; }
+.mixlist .tot b { font: 500 13px var(--f-mono); color: var(--ink); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .asof { font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -299,6 +314,38 @@ a { color: var(--accent); }
     const row2 = (label, ft, fy) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(ft(t || {})); tr.appendChild(fy(y || {})); tb.appendChild(tr); };
     const row1 = (label, f) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(f(y || {})); yb.appendChild(tr); };
     const at = (v, when) => cell(v, when ? "hour starting " + when : "");
+    // Fuel-mix bar that taps open into a labeled, sorted breakdown (share and GWh per fuel).
+    let mixN = 0;
+    const mixRow = (label, mix, gwh, zc) => {
+      const tr = el("tr"); tr.appendChild(el("td", "", label));
+      const td = el("td", "num"); tr.appendChild(td); yb.appendChild(tr);
+      if (!mix) { td.textContent = "—"; return; }
+      const id = "mixexp" + (++mixN);
+      const btn = el("button", "mixbtn"); btn.type = "button"; btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", id);
+      const bar = el("div", "mixbar"); bar.setAttribute("aria-hidden", "true");
+      for (const [k, cv] of Object.entries(MIXC)) { const v = mix[k]; if (!v) continue; const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + cv + ")"; bar.appendChild(sp); }
+      btn.appendChild(bar); btn.appendChild(el("span", "hint", "Show breakdown"));
+      btn.setAttribute("aria-label", label + ": " + Object.entries(mix).map(([k, v]) => k + " " + pc(v)).join(", ") + ". Show breakdown.");
+      td.appendChild(btn);
+      const ex = el("tr", "mixexp"); ex.id = id; ex.hidden = true;
+      const etd = el("td"); etd.colSpan = 2; ex.appendChild(etd); yb.appendChild(ex);
+      const list = el("div", "mixlist");
+      const items = Object.keys(MIXC).filter((k) => mix[k] != null).map((k) => [k, mix[k]]).sort((a, b) => b[1] - a[1]);
+      const top = items.length ? items[0][1] : 1;
+      for (const [k, v] of items) {
+        const nm = el("span", "nm"); const i = el("i"); i.style.background = "var(" + MIXC[k] + ")"; nm.appendChild(i);
+        nm.appendChild(document.createTextNode(k === "Solar" ? "Solar (grid)" : k === "Behind-the-meter solar" ? "BTM solar" : k)); list.appendChild(nm);
+        const tk = el("span", "track"); const f = el("span", "fill"); f.style.display = "block"; f.style.width = (top ? v / top * 100 : 0) + "%"; f.style.background = "var(" + MIXC[k] + ")"; tk.appendChild(f); list.appendChild(tk);
+        list.appendChild(el("span", "pv", v > 0 && v < 0.001 ? "<0.1%" : pc(v)));
+        list.appendChild(el("span", "gv", gwh != null ? (v * gwh).toFixed(1) + " GWh" : ""));
+      }
+      const tot = el("div", "tot");
+      const a = el("span"); a.appendChild(document.createTextNode("Total ")); a.appendChild(el("b", "", gwh != null ? gwh.toFixed(1) + " GWh" : "—"));
+      const b = el("span"); b.appendChild(document.createTextNode("Zero-carbon ")); b.appendChild(el("b", "", pc(zc)));
+      tot.appendChild(a); tot.appendChild(b); list.appendChild(tot);
+      etd.appendChild(list);
+      btn.addEventListener("click", () => { const open = ex.hidden; ex.hidden = !open; btn.setAttribute("aria-expanded", String(open)); btn.querySelector(".hint").textContent = open ? "Hide breakdown" : "Show breakdown"; });
+    };
     grp(tb, "Demand", 3);
     row2("Energy (GWh)", (d) => cell(g(d, "load_fc", "energy_gwh") == null ? "—" : d.load_fc.energy_gwh.toFixed(1)), (d) => cell(g(d, "load", "energy_gwh") == null ? "—" : d.load.energy_gwh.toFixed(1)));
     row2("Peak load (MW)", (d) => at(n0(g(d, "load_fc", "peak_mw")), g(d, "load_fc", "peak_at")), (d) => at(n0(g(d, "load", "peak_mw")), g(d, "load", "peak_at")));
@@ -311,11 +358,7 @@ a { color: var(--accent); }
     if (!y) return;
     grp(yb, "Generation", 2);
     row1("In-state generation (GWh)", (d) => cell(g(d, "gen", "energy_gwh") == null ? "—" : d.gen.energy_gwh.toFixed(1)));
-    row1("Fuel mix", (d) => { const td = el("td", "num"); const mix = g(d, "gen", "mix"); if (!mix) { td.textContent = "—"; return td; }
-      const bar = el("div", "mixbar"); bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", Object.entries(mix).map(([k, v]) => k + " " + pc(v)).join(", "));
-      for (const [k, cv] of Object.entries(MIXC)) { const v = mix[k]; if (!v) continue; const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + cv + ")"; sp.title = k + " " + pc(v); bar.appendChild(sp); }
-      td.appendChild(bar); return td; });
+    mixRow("Fuel mix", g(y, "gen", "mix"), g(y, "gen", "energy_gwh"), g(y, "gen", "zero_carbon"));
     const hasB = !!(g(y, "gen", "with_btm") || g(y, "load", "with_btm"));
     const hasS = g(y, "gen", "mix", "Solar") != null;
     for (const k of Object.keys(MIXC)) { if (k === "Behind-the-meter solar" || (k === "Solar" && !hasS)) continue; row1(k === "Solar" ? "Solar (grid-scale)" : k, (d) => cell(pc(g(d, "gen", "mix", k)), hasB && g(d, "gen", "with_btm", "mix", k) != null ? "incl. BTM: " + pc(g(d, "gen", "with_btm", "mix", k)) : "")); }
@@ -325,11 +368,7 @@ a { color: var(--accent); }
     if (hasB) {
       row1("BTM share of generation", (d) => cell(pc(g(d, "gen", "with_btm", "mix", "Behind-the-meter solar"))));
       row1("Generation incl. BTM (GWh)", (d) => { const x = g(d, "gen", "with_btm"); return cell(x ? x.energy_gwh.toFixed(1) : "—"); });
-      row1("Fuel mix incl. BTM", (d) => { const td = el("td", "num"); const mix = g(d, "gen", "with_btm", "mix"); if (!mix) { td.textContent = "—"; return td; }
-        const bar = el("div", "mixbar"); bar.setAttribute("role", "img");
-        bar.setAttribute("aria-label", Object.entries(mix).map(([k, v]) => k + " " + pc(v)).join(", "));
-        for (const [k, v] of Object.entries(MIXC)) { const sh = mix[k]; if (!sh) continue; const sp = el("span"); sp.style.width = (sh * 100) + "%"; sp.style.background = "var(" + v + ")"; sp.title = k + " " + pc(sh); bar.appendChild(sp); }
-        td.appendChild(bar); return td; });
+      mixRow("Fuel mix incl. BTM", g(y, "gen", "with_btm", "mix"), g(y, "gen", "with_btm", "energy_gwh"), g(y, "gen", "with_btm", "zero_carbon"));
       row1("Energy used incl. BTM (GWh)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? x.energy_gwh.toFixed(1) : "—"); });
       row1("Peak load incl. BTM (MW)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? n0(x.peak_mw) : "—", x ? "hour starting " + x.peak_at : ""); });
       row1("Lowest load incl. BTM (MW)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? n0(x.min_mw) : "—", x ? "hour starting " + x.min_at : ""); });
