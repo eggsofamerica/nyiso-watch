@@ -292,7 +292,8 @@ def main(sp, cp, op, now):
     def record(key, val, t, better, label, fmt, cool_h=12):
         old = R.get(key)
         if old is None or better(val, old[0]):
-            prev = f" Previous record: {fmt(old[0])} on {pd.Timestamp(old[1]):%b %-d, %Y}." if old else ""
+            est = " (estimated: before Nov 23, 2026 NYISO counted grid solar inside 'Other Renewables')" if key in ("solar_h", "solar_d") and old and old[1] < "2026-11-23" else ""
+            prev = f" Previous record: {fmt(old[0])} on {pd.Timestamp(old[1]):%b %-d, %Y}{est}." if old else ""
             R[key] = [round(float(val), 3), pd.Timestamp(t).isoformat(timespec="minutes")]
             alert("rec:" + key, cool_h, "record", f"New record: {label} {fmt(val)}", f"{label[0].upper() + label[1:]} hit {fmt(val)} " + (f"on {pd.Timestamp(t):%a %b %-d}" if key.endswith("_d") else f"in the hour starting {pd.Timestamp(t):%-I%p %b %-d}") + f".{prev}", t, "record")
             return True
@@ -340,11 +341,12 @@ def main(sp, cp, op, now):
     if data["load"] is not None:
         L = data["load"]; nh = new(nyca_hourly(L))
         jh = new(hourly(L[L.zone == "N.Y.C."], "v"))
-        for r in nh.itertuples():
+        # Records: try the best hour first, so an alert reports the window's peak rather than the first hour that beat the old record.
+        for r in nh.sort_values("v", ascending=False).itertuples():
             if r.h.month in (11, 12, 1, 2, 3): record("nyca_winter_load_h", r.v, r.h, lambda a, b: a > b, "winter NYCA load", mw)
             else: record("nyca_load_h", r.v, r.h, lambda a, b: a > b, "all-time NYCA load", mw)
-            if 10 <= r.h.hour <= 15: record("midday_low_load_h", r.v, r.h, lambda a, b: a < b, "lowest midday NYCA load", mw, 20)
-        for r in jh.itertuples(): record("nyc_load_h", r.v, r.h, lambda a, b: a > b, "NYC (Zone J) load", mw)
+        for r in nh[nh.h.dt.hour.between(10, 15)].sort_values("v").itertuples(): record("midday_low_load_h", r.v, r.h, lambda a, b: a < b, "lowest midday NYCA load", mw, 20)
+        for r in jh.sort_values("v", ascending=False).itertuples(): record("nyc_load_h", r.v, r.h, lambda a, b: a > b, "NYC (Zone J) load", mw)
         if len(nh):
             pk = nh.loc[nh.v.idxmax()]; win = pk.h.month in (11, 12, 1, 2, 3)
             if pk.v > (24000 if win else 30000) and cooled("load_high", 20):
@@ -370,10 +372,10 @@ def main(sp, cp, op, now):
                 if len(sh):
                     pk = sh.loc[sh.v.idxmax()]; R["solar_h"] = [round(float(pk.v), 3), pk.h.isoformat(timespec="minutes")]
             else:
-                for r in new(hourly(s.dropna(subset=["solar"]), "solar")).itertuples(): record("solar_h", r.v, r.h, lambda a, b: a > b, "hourly grid-scale solar output", mw)
+                for r in new(hourly(s.dropna(subset=["solar"]), "solar")).sort_values("v", ascending=False).itertuples(): record("solar_h", r.v, r.h, lambda a, b: a > b, "hourly grid-scale solar output", mw)
         for col, key, lab, fm in (("wind", "wind_h", "hourly wind output", mw), ("oren", "oren_h", "hourly 'Other Renewables' output (grid solar excluded since Nov 23, 2026)", mw),
                                   ("zc", "zc_share_h", "zero-carbon share of generation (post-Indian Point)", pctf)):
-            for r in new(hourly(s, col)).itertuples(): record(key, r.v, r.h, lambda a, b: a > b, lab, fm)
+            for r in new(hourly(s, col)).sort_values("v", ascending=False).itertuples(): record(key, r.v, r.h, lambda a, b: a > b, lab, fm)
         n5 = s.set_index("ts").nuc; drop = n5 - n5.rolling("20min").max()
         d = drop[(drop.index >= cur) & (drop.index < now) & (drop < -400)]
         if len(d):
@@ -421,6 +423,8 @@ def main(sp, cp, op, now):
                 tot = w.sum(axis=1); zc = w[[c for c in ZC_FUELS if c in w]].sum(axis=1)
                 record("wind_d", w["Wind"].mean() * 24, pd.Timestamp(yday), lambda a, b: a > b, "daily wind energy", lambda v: f"{v:,.0f} MWh", 0)
                 record("zc_share_d", zc.sum() / tot.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily zero-carbon share (post-Indian Point)", pctf, 0)
+                if "Solar" in w and w["Solar"].sum() > 0:
+                    record("solar_d", w["Solar"].mean() * 24, pd.Timestamp(yday), lambda a, b: a > b, "daily grid-scale solar energy", lambda v: f"{v:,.0f} MWh", 0)
         b = days("btm", yday, yday)
         if b is not None:
             bh = hourly(b[b.zone == "SYSTEM"].assign(ts=lambda x: x.ts + pd.Timedelta(minutes=1)), "v", minn=1)
