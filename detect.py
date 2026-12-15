@@ -298,7 +298,7 @@ def main(sp, cp, op, now):
             alert("rec:" + key, cool_h, "record", f"New record: {label} {fmt(val)}", f"{label[0].upper() + label[1:]} hit {fmt(val)} " + (f"on {pd.Timestamp(t):%a %b %-d}" if key.endswith("_d") else f"in the hour starting {pd.Timestamp(t):%-I%p %b %-d}") + f".{prev}", t, "record")
             return True
     new = lambda h: h[(h.h >= cur) & (h.h < end)]
-    mw = lambda v: f"{v:,.0f} MW"; pctf = lambda v: f"{v:.1%}"
+    mw = lambda v: f"{v:,.0f} MW"; pctf = lambda v: f"{v:.1%}"; mwh = lambda v: f"{v:,.0f} MWh"
 
     # ---- prices
     rt = data["rt"]
@@ -435,6 +435,16 @@ def main(sp, cp, op, now):
                     ws = fw.merge(bh, on="h"); ws["t"] = ws.v_x + ws.v_y
                     if len(ws):
                         p2 = ws.loc[ws.t.idxmax()]; record("ws_h", p2.t, p2.h, lambda a, b: a > b, "wind + solar incl. behind-the-meter", mw, 0)
+                    if len(ws) >= 22: record("ws_d", ws.t.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily wind + solar energy incl. behind-the-meter", mwh, 0)
+                if len(bh) >= 22: record("btm_d", bh.v.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily behind-the-meter solar energy (NYISO estimate)", mwh, 0)
+            ly = days("load", yday, yday)
+            if ly is not None:
+                nd = nyca_hourly(ly); nd = nd[nd.h.dt.date == yday]
+                if len(nd) >= 22:
+                    if yday.month in (11, 12, 1, 2, 3): record("nyca_winter_d", nd.v.sum(), pd.Timestamp(yday), lambda a, b: a > b, "winter daily NYCA energy use", mwh, 0)
+                    else: record("nyca_d", nd.v.sum(), pd.Timestamp(yday), lambda a, b: a > b, "all-time daily NYCA energy use", mwh, 0)
+                jd = hourly(ly[ly.zone == "N.Y.C."], "v"); jd = jd[jd.h.dt.date == yday]
+                if len(jd) >= 22: record("nyc_d", jd.v.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily NYC (Zone J) energy use", mwh, 0)
             st["daily_done"] = str(yday)
     for tom in (now.date(), (now + pd.Timedelta(days=1)).date()):
         if st.get("da_done") and st["da_done"] >= str(tom): continue
