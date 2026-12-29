@@ -4,35 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NYISO Watch</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-semi-condensed@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-semi-condensed@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-semi-condensed@5/700.css">
 <style>
 /* Layout: one narrow column, like a control-room log. Summary strip, then alert feed, then reference tables. */
 :root {
-  --bg: #f3f5f8;
+  --bg: #e9eef3;
   --surface: #ffffff;
-  --ink: #142030;
-  --muted: #5b6778;
-  --line: #d9dfe7;
-  --accent: #1b5fd9;
+  --sunk: #f3f6f9;
+  --ink: #0f1d2c;
+  --muted: #566476;
+  --line: #d8e0e8;
+  --accent: #1658c8;
   --major: #c0352b;
   --record: #6a4cd3;
   --notable: #b2730f;
   --c-hydro: #257de0; --c-gas: #f47230; --c-wind: #00b894; --c-solar: #f2a600; --c-btm: #ee7fac; --c-oren: #008a17; --c-nuc: #6a4ce2; --c-ofos: #ec4647;
-  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
-  --f-body: "IBM Plex Sans", system-ui, sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --f-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Barlow", system-ui, sans-serif;
+  --f-mono: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --f-num: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f151d; --surface: #17202b; --ink: #e6ebf2; --muted: #93a0b2; --line: #283444;
+    --bg: #0c131b; --surface: #16202b; --sunk: #111a24; --ink: #e8edf3; --muted: #97a4b5; --line: #263343;
     --c-hydro: #338ced; --c-gas: #e76624; --c-wind: #00a888; --c-solar: #d28e05; --c-btm: #e24d8b; --c-oren: #0aac23; --c-nuc: #9887ef; --c-ofos: #eb6263; --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f151d; --surface: #17202b; --ink: #e6ebf2; --muted: #93a0b2; --line: #283444;
+  --bg: #0c131b; --surface: #16202b; --sunk: #111a24; --ink: #e8edf3; --muted: #97a4b5; --line: #263343;
   --c-hydro: #338ced; --c-gas: #e76624; --c-wind: #00a888; --c-solar: #d28e05; --c-btm: #e24d8b; --c-oren: #0aac23; --c-nuc: #9887ef; --c-ofos: #eb6263; --accent: #6d9eff; --major: #ff6b5e; --record: #a58cff; --notable: #f0b14a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -161,18 +166,147 @@ h3 { font: 600 15px var(--f-display); margin: 18px 0 0; }
 footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
 a { color: var(--accent); }
 @media (max-width: 420px) { h1 { font-size: 26px; } .card .when { white-space: normal; } }
+
+/* ---- App layer: phone-first cards, big numbers in Barlow Semi Condensed, color only where it carries meaning ---- */
+body { font: 16px/1.5 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { gap: 22px; padding-top: 16px; }
+.num, .v, td.num, .tile .v, .rc li .v, .mixlist .pv, .mixlist .gv { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+h2 { font-size: 22px; font-weight: 700; letter-spacing: -.005em; }
+h3 { font: 600 17px var(--f-display); margin: 0; }
+.sub, .asof, .notes { font-size: 14px; }
+th { font: 500 13px var(--f-body); text-transform: none; letter-spacing: 0; }
+.day { font: 600 13px var(--f-body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.chip { font: 600 12px var(--f-body); text-transform: none; letter-spacing: 0; border: 0; padding: 2px 8px; border-radius: 999px; }
+.chip.major { background: color-mix(in srgb, var(--major) 14%, transparent); }
+.chip.record { background: color-mix(in srgb, var(--record) 14%, transparent); }
+.chip.notable { background: color-mix(in srgb, var(--notable) 16%, transparent); }
+.card { border-radius: 14px; border-left-width: 1px; padding: 14px 16px; position: relative; overflow: hidden; }
+.card, .card.major, .card.record { border-left-color: var(--line); }
+.card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--notable); }
+.card.major::before { background: var(--major); } .card.record::before { background: var(--record); }
+.card .title { font: 600 17px/1.3 var(--f-display); }
+.card .when { font: 13px var(--f-body); }
+.tablewrap, .chart, .empty, .watch li, .rc, .tile { border-radius: 14px; }
+.tab { font: 600 15px var(--f-display); border-radius: 999px; padding: 7px 14px; }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+.tab:hover:not([aria-selected="true"]) { background: var(--surface); }
+.tab .n { font: 600 12px var(--f-num); color: inherit; opacity: .7; }
+.tabs { border-bottom: 0; padding-top: 10px; padding-bottom: 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
+.btn { border-radius: 999px; font: 600 14px var(--f-display); padding: 5px 14px; }
+
+/* header: a slim app bar, then the grid's mix as the one bold element */
+.appbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.appbar h1 { font: 700 26px/1 var(--f-display); letter-spacing: -.01em; }
+.appbar .status { margin: 0; }
+.ribbon { cursor: pointer; margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 12px; display: grid; gap: 10px; }
+.ribbon[hidden] { display: none; }
+.ribbon .lead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ribbon .big { font: 700 40px/1 var(--f-num); letter-spacing: -.01em; }
+.ribbon .big small { font: 600 16px var(--f-display); margin-left: 6px; color: var(--muted); letter-spacing: 0; }
+.ribbon .when { font-size: 14px; color: var(--muted); }
+.ribbon .bar { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+.ribbon .bar span { display: block; height: 100%; min-width: 2px; }
+.ribbon .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.ribbon .keys span { display: inline-flex; align-items: center; gap: 5px; }
+.ribbon .keys i { width: 10px; height: 10px; border-radius: 3px; }
+.ribbon .keys b { color: var(--ink); font: 600 13px var(--f-num); }
+
+/* tiles: big number, small label, optional comparison */
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+@media (min-width: 640px) { .tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { padding: 12px 14px; gap: 4px; align-content: start; }
+.tile .k { font: 500 14px var(--f-body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.tile .v { font: 700 30px/1.05 var(--f-num); }
+.tile .v small { font: 600 15px var(--f-display); color: var(--muted); margin-left: 3px; }
+.tile .s { font-size: 13px; }
+.delta { font: 600 13px var(--f-num); }
+.delta { color: var(--ink); }
+
+/* box: a titled card holding one chart or list */
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-top: 12px; display: grid; gap: 12px; min-width: 0; }
+.box .hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.box .hd .note { font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 4px 12px; font: 600 13px var(--f-display); color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* horizontal bars with direct labels (prices by zone, interface loading) */
+.hbars { display: grid; gap: 12px; }
+.hgrp .gl { font: 600 15px var(--f-display); margin-bottom: 4px; }
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 10px; align-items: center; margin-top: 3px; }
+.hrow .trk { height: 12px; }
+.hrow .fl { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.hrow .val { font: 600 14px var(--f-num); text-align: right; font-variant-numeric: tabular-nums; }
+.hlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.hlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.hlegend i { width: 12px; height: 12px; border-radius: 3px; }
+.meter { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 2px 10px; }
+.meter .nm { font-weight: 500; }
+.meter .val { font: 600 15px var(--f-num); text-align: right; }
+.meter .trk { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
+.meter .fl { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.meter .fl.hot { background: var(--notable); }
+.meter .s { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+
+/* diverging bars: imports (right, into New York) vs exports (left) */
+.div { display: grid; gap: 8px; }
+.drow { display: grid; grid-template-columns: 112px minmax(0, 1fr) 62px; gap: 10px; align-items: center; }
+.drow .nm { font-weight: 500; font-size: 15px; }
+.drow .trk { position: relative; height: 14px; }
+.drow .trk::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); opacity: .5; }
+.drow .rng { position: absolute; top: 6px; height: 2px; background: var(--muted); opacity: .45; border-radius: 1px; }
+.drow .fl { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--accent); }
+.drow .fl.out { background: var(--c-gas); }
+.drow .val { font: 600 14px var(--f-num); text-align: right; }
+.drow.tot { border-top: 1px solid var(--line); padding-top: 8px; }
+.drow.tot .nm { font-weight: 600; }
+
+/* key-value list inside boxes */
+.kv { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px 12px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font: 600 16px var(--f-num); font-variant-numeric: tabular-nums; }
+.kv dd small { display: block; font: 400 13px var(--f-body); color: var(--muted); }
+.cons { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cons li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 12px; }
+.cons .nm { font-weight: 500; overflow-wrap: anywhere; }
+.cons .val { font: 600 15px var(--f-num); text-align: right; }
+.cons .s { font-size: 13px; color: var(--muted); }
+.mixlist { font-size: 15px; gap: 8px 10px; }
+.mixlist .track { height: 12px; }
+.mixlist .pv { font-weight: 600; font-size: 15px; }
+.mixlist .gv { font-size: 13px; }
+.mixlist .tot b { font-family: var(--f-num); font-size: 14px; }
+.rc { padding: 12px 14px; }
+.rc .nm { font: 600 16px var(--f-display); }
+.rc li .rk { font: 600 13px var(--f-num); }
+.rc li .v { font-size: 16px; }
+.rc li.first .v { font-weight: 700; }
+.rc li .est { font: 12px var(--f-body); }
+table.cmp tr.grp td { font: 600 14px var(--f-display); text-transform: none; letter-spacing: 0; background: var(--sunk); }
+td .sub2, th .sub2 { font-family: var(--f-body); }
+td.num { font-size: 15px; }
+.chart .ax { font: 12px var(--f-num); }
+details > summary { font-family: var(--f-display); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .tab, .seg button { transition: background-color .15s, color .15s; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
+    <div class="appbar">
     <h1>NYISO Watch</h1>
-    <p class="sub">A daily snapshot of New York's grid, plus alerts for rare and notable events: price spikes, records, emergencies and new congestion. Checked once a day at about 8:10am against NYISO's public archive back to 1999. Each check covers everything since the previous morning.</p>
     <div class="status" id="status">
       <span class="pill"><span class="dot" id="dot"></span><span id="lastrun">Connecting…</span></span>
       <span id="window"></span>
       <button class="btn" id="runnow" type="button" hidden>Run check now</button>
       <span class="runmsg" id="runmsg" role="status" aria-live="polite"></span>
+    </div>
+    </div>
+    <div class="ribbon" id="ribbon" hidden>
+      <div class="lead"><div class="big" id="rbig"></div><div class="when" id="rwhen"></div></div>
+      <div class="bar" id="rbar" role="img"></div>
+      <div class="keys" id="rkeys"></div>
     </div>
   </header>
 
@@ -192,25 +326,50 @@ a { color: var(--accent); }
   </section>
 
   <section id="p-today" class="panel" role="tabpanel" aria-labelledby="tab-today" hidden>
-    <h2>Today and yesterday</h2>
+    <h2>Today</h2>
     <div class="asof" id="statsasof">Loading…</div>
-    <div class="tablewrap">
-      <table class="cmp">
-        <thead><tr><th></th><th class="num">Today<span class="sub2">forecast &amp; day-ahead</span></th><th class="num">Yesterday<span class="sub2">actual</span></th></tr></thead>
-        <tbody id="stattable"><tr><td colspan="3" class="notes">Loading…</td></tr></tbody>
-      </table>
+    <div class="tiles four" id="todaytiles"></div>
+    <div class="box">
+      <div class="hd"><h3>Average price by zone</h3><span class="note">$/MWh</span></div>
+      <div class="hlegend" id="pricelegend"></div>
+      <div class="hbars" id="pricebars"></div>
     </div>
+    <details>
+      <summary>All numbers, today vs. yesterday</summary>
+      <div class="tablewrap">
+        <table class="cmp">
+          <thead><tr><th></th><th class="num">Today<span class="sub2">forecast &amp; day-ahead</span></th><th class="num">Yesterday<span class="sub2">actual</span></th></tr></thead>
+          <tbody id="stattable"><tr><td colspan="3" class="notes">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </details>
   </section>
 
   <section id="p-grid" class="panel" role="tabpanel" aria-labelledby="tab-grid" hidden>
     <h2>Yesterday's grid</h2>
     <div class="asof" id="gridasof"></div>
-    <div class="tablewrap">
-      <table class="cmp one">
-        <tbody id="ytable"><tr><td colspan="2" class="notes">Loading…</td></tr></tbody>
-      </table>
+    <div class="tiles four" id="gridtiles"></div>
+    <div class="box">
+      <div class="hd"><h3>Fuel mix</h3><span class="seg" id="mixseg" role="group" aria-label="Fuel mix basis"><button type="button" data-b="grid" aria-pressed="true">Grid</button><button type="button" data-b="btm" aria-pressed="false">Incl. BTM solar</button></span></div>
+      <div id="mixbox"></div>
     </div>
-    <div class="legend" id="mixlegend"></div>
+    <div class="box">
+      <div class="hd"><h3>Net imports</h3><span class="note">average MW · right is into New York</span></div>
+      <div class="div" id="imports"></div>
+      <div class="notes">Thin lines show the day's range.</div>
+    </div>
+    <div class="box">
+      <div class="hd"><h3>Transmission</h3><span class="note">peak flow vs. limit</span></div>
+      <div class="hbars" id="transfers"></div>
+    </div>
+    <div class="box">
+      <div class="hd"><h3>Most-binding constraints</h3></div>
+      <ul class="cons" id="constraints"></ul>
+    </div>
+    <div class="box" id="btmbox">
+      <div class="hd"><h3>Behind-the-meter solar</h3><span class="note">NYISO estimate</span></div>
+      <dl class="kv" id="btmkv"></dl>
+    </div>
   </section>
 
   <section id="p-chpe" class="panel" role="tabpanel" aria-labelledby="tab-chpe" hidden>
@@ -240,6 +399,10 @@ a { color: var(--accent); }
   </section>
 
   <div id="p-about" class="panel" role="tabpanel" aria-labelledby="tab-about" hidden>
+  <section>
+    <h2>About NYISO Watch</h2>
+    <p class="sub">A daily snapshot of New York's grid, plus alerts for rare and notable events: price spikes, records, emergencies and new congestion. Checked once a day at about 8:10am against NYISO's public archive back to 1999. Each check covers everything since the previous morning.</p>
+  </section>
   <section id="triggers">
     <h2>What triggers an alert</h2>
     <p class="sub">Thresholds set from 2023–2026 data so alerts come about once a week on average, in clusters during heat waves and cold snaps. Each alert gives the last time something comparable happened.</p>
@@ -402,92 +565,136 @@ a { color: var(--accent); }
   const pc = (v) => v == null ? "—" : (v * 100).toFixed(1) + "%";
   const sgn = (v) => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("en-US");
   function cell(main, sub) { const td = el("td", "num", main); if (sub) td.appendChild(el("span", "sub2", sub)); return td; }
-  function renderStats(st) {
-    const tb = $("stattable"), yb = $("ytable"); tb.replaceChildren(); yb.replaceChildren();
-    const t = (st && st.today) || null, y = (st && st.yesterday) || null;
-    if (!t && !y) { const tr = el("tr"); const td = el("td", "notes", "No daily summary yet. It fills in at the next check."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); return; }
-    $("statsasof").textContent = "As of the check at " + fmtD(st.asof, true) + ". Today is NYISO's load forecast and day-ahead market; yesterday is what actually happened in real time.";
-    $("gridasof").textContent = y && y.date ? "Actual real-time results for " + new Date(y.date + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + "." : "";
-    const g = (o, ...k) => k.reduce((x, z) => (x == null ? undefined : x[z]), o);
-    const grp = (body, txt, span) => { const tr = el("tr", "grp"); const td = el("td", "", txt); td.colSpan = span; tr.appendChild(td); body.appendChild(tr); };
-    const row2 = (label, ft, fy) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(ft(t || {})); tr.appendChild(fy(y || {})); tb.appendChild(tr); };
-    const row1 = (label, f) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(f(y || {})); yb.appendChild(tr); };
-    const at = (v, when) => cell(v, when ? "hour starting " + when : "");
-    // Fuel-mix bar that taps open into a labeled, sorted breakdown (share and GWh per fuel).
-    let mixN = 0;
-    const mixRow = (label, mix, gwh, zc) => {
-      const tr = el("tr"); tr.appendChild(el("td", "", label));
-      const td = el("td", "num"); tr.appendChild(td); yb.appendChild(tr);
-      if (!mix) { td.textContent = "—"; return; }
-      const id = "mixexp" + (++mixN);
-      const btn = el("button", "mixbtn"); btn.type = "button"; btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", id);
-      const bar = el("div", "mixbar"); bar.setAttribute("aria-hidden", "true");
-      for (const [k, cv] of Object.entries(MIXC)) { const v = mix[k]; if (!v) continue; const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + cv + ")"; bar.appendChild(sp); }
-      btn.appendChild(bar); btn.appendChild(el("span", "hint", "Show breakdown"));
-      btn.setAttribute("aria-label", label + ": " + Object.entries(mix).map(([k, v]) => k + " " + pc(v)).join(", ") + ". Show breakdown.");
-      td.appendChild(btn);
-      const ex = el("tr", "mixexp"); ex.id = id; ex.hidden = true;
-      const etd = el("td"); etd.colSpan = 2; ex.appendChild(etd); yb.appendChild(ex);
-      const list = el("div", "mixlist");
-      const items = Object.keys(MIXC).filter((k) => mix[k] != null).map((k) => [k, mix[k]]).sort((a, b) => b[1] - a[1]);
-      const top = items.length ? items[0][1] : 1;
-      for (const [k, v] of items) {
-        const nm = el("span", "nm"); const i = el("i"); i.style.background = "var(" + MIXC[k] + ")"; nm.appendChild(i);
-        nm.appendChild(document.createTextNode(k === "Solar" ? "Solar (grid)" : k === "Behind-the-meter solar" ? "BTM solar" : k)); list.appendChild(nm);
-        const tk = el("span", "track"); const f = el("span", "fill"); f.style.display = "block"; f.style.width = (top ? v / top * 100 : 0) + "%"; f.style.background = "var(" + MIXC[k] + ")"; tk.appendChild(f); list.appendChild(tk);
-        list.appendChild(el("span", "pv", v > 0 && v < 0.001 ? "<0.1%" : pc(v)));
-        list.appendChild(el("span", "gv", gwh != null ? (v * gwh).toFixed(1) + " GWh" : ""));
+  // Daily summary: header ribbon, Today tab (tiles, price bars, full table) and Yesterday's grid tab (tiles, mix, imports, transfers, constraints, BTM).
+  const g = (o, ...k) => k.reduce((x, z) => (x == null ? undefined : x[z]), o);
+  const tile = (box, k, v, unit, sub) => { const t = el("div", "tile"); t.appendChild(el("div", "k", k)); const vv = el("div", "v", v); if (unit && v !== "—") vv.appendChild(el("small", "", unit)); t.appendChild(vv); if (sub) { const s = el("div", "s"); if (typeof sub === "string") s.textContent = sub; else s.append(...sub); t.appendChild(s); } box.appendChild(t); };
+  const delta = (a, b, fmt) => { if (a == null || b == null || !b) return null; const d = (a - b) / Math.abs(b); const sp = el("span", "delta " + (d > 0.005 ? "up" : d < -0.005 ? "down" : ""), (d > 0 ? "▲ " : d < 0 ? "▼ " : "") + Math.abs(d * 100).toFixed(1) + "%"); sp.title = "vs. " + fmt(b); return sp; };
+  const dayName = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const fuelName = (k) => k === "Solar" ? "Solar (grid)" : k === "Behind-the-meter solar" ? "BTM solar" : k;
+  let mixBasis = "grid", lastY = null;
+  function renderMix() {
+    const box = $("mixbox"); box.replaceChildren(); const y = lastY; if (!y) return;
+    const src = mixBasis === "btm" ? g(y, "gen", "with_btm") : g(y, "gen");
+    const mix = src && src.mix, gwh = src && src.energy_gwh, zc = src && src.zero_carbon;
+    if (!mix) { box.appendChild(el("div", "notes", mixBasis === "btm" ? "Behind-the-meter estimates aren't posted for this day yet." : "No fuel mix for this day.")); return; }
+    const list = el("div", "mixlist");
+    const items = Object.keys(MIXC).filter((k) => mix[k] != null).map((k) => [k, mix[k]]).sort((a, b) => b[1] - a[1]);
+    const top = items.length ? items[0][1] : 1;
+    for (const [k, v] of items) {
+      const nm = el("span", "nm"); const i = el("i"); i.style.background = "var(" + MIXC[k] + ")"; nm.appendChild(i); nm.appendChild(document.createTextNode(fuelName(k))); list.appendChild(nm);
+      const tk = el("span", "track"); const f = el("span", "fill"); f.style.display = "block"; f.style.width = (top ? v / top * 100 : 0) + "%"; f.style.background = "var(" + MIXC[k] + ")"; tk.appendChild(f); list.appendChild(tk);
+      list.appendChild(el("span", "pv", v > 0 && v < 0.001 ? "<0.1%" : pc(v)));
+      list.appendChild(el("span", "gv", gwh != null ? (v * gwh).toFixed(1) + " GWh" : ""));
+    }
+    const tot = el("div", "tot");
+    const a = el("span"); a.appendChild(document.createTextNode("Total ")); a.appendChild(el("b", "", gwh != null ? gwh.toFixed(1) + " GWh" : "—"));
+    const b = el("span"); b.appendChild(document.createTextNode("Zero-carbon ")); b.appendChild(el("b", "", pc(zc)));
+    tot.appendChild(a); tot.appendChild(b); list.appendChild(tot); box.appendChild(list);
+  }
+  $("mixseg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mixBasis = b.dataset.b; for (const x of $("mixseg").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b)); renderMix(); });
+  $("ribbon").addEventListener("click", () => showTab("grid"));
+  function renderRibbon(y) {
+    const r = $("ribbon"), mix = g(y, "gen", "mix"); if (!mix) { r.hidden = true; return; } r.hidden = false;
+    const big = $("rbig"); big.replaceChildren(document.createTextNode(pc(g(y, "gen", "zero_carbon")))); big.appendChild(el("small", "", "zero-carbon"));
+    $("rwhen").textContent = "In-state generation, " + dayName(y.date);
+    const items = Object.keys(MIXC).filter((k) => mix[k]).map((k) => [k, mix[k]]);
+    const bar = $("rbar"); bar.replaceChildren();
+    for (const [k, v] of items) { const sp = el("span"); sp.style.width = (v * 100) + "%"; sp.style.background = "var(" + MIXC[k] + ")"; sp.title = fuelName(k) + " " + pc(v); bar.appendChild(sp); }
+    bar.setAttribute("aria-label", "Yesterday's fuel mix: " + items.map(([k, v]) => fuelName(k) + " " + pc(v)).join(", "));
+    const keys = $("rkeys"); keys.replaceChildren();
+    for (const [k, v] of items.slice().sort((a, b) => b[1] - a[1])) { if (v < 0.005) continue; const sp = el("span"); const i = el("i"); i.style.background = "var(" + MIXC[k] + ")"; sp.appendChild(i); sp.appendChild(document.createTextNode(fuelName(k) + " ")); sp.appendChild(el("b", "", Math.round(v * 100) + "%")); keys.appendChild(sp); }
+  }
+  function renderPrices(t, y) {
+    const SER = [["Today, day-ahead", (z) => g(t, "da", "avg_" + z), "var(--accent)"], ["Yesterday, day-ahead", (z) => g(y, "da", "avg_" + z), "color-mix(in srgb, var(--muted) 45%, transparent)"], ["Yesterday, real-time", (z) => g(y, "rt", "avg_" + z), "var(--muted)"]];
+    const lg = $("pricelegend"); lg.replaceChildren();
+    for (const [nm, , c] of SER) { const sp = el("span"); const i = el("i"); i.style.background = c; sp.appendChild(i); sp.appendChild(document.createTextNode(nm)); lg.appendChild(sp); }
+    const box = $("pricebars"); box.replaceChildren();
+    const Z = [["J", "New York City (J)"], ["K", "Long Island (K)"], ["A", "West (A)"]];
+    const mx = Math.max(1, ...Z.flatMap(([z]) => SER.map(([, f]) => f(z) || 0)));
+    for (const [z, lab] of Z) {
+      const grp = el("div", "hgrp"); grp.appendChild(el("div", "gl", lab));
+      for (const [nm, f, c] of SER) {
+        const v = f(z); const row = el("div", "hrow"); row.title = nm + ": " + usd(v);
+        const tk = el("span", "trk"); const fl = el("span", "fl"); fl.style.width = (v ? Math.max(0, v) / mx * 100 : 0) + "%"; fl.style.background = c; tk.appendChild(fl);
+        row.appendChild(tk); row.appendChild(el("span", "val", usd(v))); grp.appendChild(row);
       }
-      const tot = el("div", "tot");
-      const a = el("span"); a.appendChild(document.createTextNode("Total ")); a.appendChild(el("b", "", gwh != null ? gwh.toFixed(1) + " GWh" : "—"));
-      const b = el("span"); b.appendChild(document.createTextNode("Zero-carbon ")); b.appendChild(el("b", "", pc(zc)));
-      tot.appendChild(a); tot.appendChild(b); list.appendChild(tot);
-      etd.appendChild(list);
-      btn.addEventListener("click", () => { const open = ex.hidden; ex.hidden = !open; btn.setAttribute("aria-expanded", String(open)); btn.querySelector(".hint").textContent = open ? "Hide breakdown" : "Show breakdown"; });
+      box.appendChild(grp);
+    }
+  }
+  function renderGrid(y) {
+    const gt = $("gridtiles"); gt.replaceChildren();
+    tile(gt, "In-state generation", g(y, "gen", "energy_gwh") == null ? "—" : y.gen.energy_gwh.toFixed(1), "GWh", g(y, "gen", "with_btm") ? "incl. BTM solar " + y.gen.with_btm.energy_gwh.toFixed(1) + " GWh" : "");
+    tile(gt, "Zero-carbon share", pc(g(y, "gen", "zero_carbon")), "", g(y, "gen", "with_btm", "zero_carbon") != null ? "incl. BTM solar " + pc(y.gen.with_btm.zero_carbon) : "");
+    tile(gt, "Peak load", n0(g(y, "load", "peak_mw")), "MW", g(y, "load", "peak_at") ? "hour starting " + y.load.peak_at : "");
+    tile(gt, "Net imports", sgn(y.net_import_avg_mw), "MW", "average over the day");
+    renderMix();
+    // imports: diverging bars around zero, with the day's range as a thin line
+    const im = $("imports"); im.replaceChildren();
+    const rows = ["Hydro-Québec", "Ontario", "PJM", "New England"].map((k) => [k, g(y, "imports", k)]).filter((r) => r[1]);
+    const lines = ["CHPE", "Neptune", "Cross-Sound"].map((k) => [k + " line", g(y, "lines", k)]).filter((r) => r[1]);
+    const all = rows.concat(lines).map((r) => r[1]);
+    const mx = Math.max(1, ...all.flatMap((x) => [Math.abs(x.avg_mw), Math.abs(x.min_mw ?? x.avg_mw), Math.abs(x.max_mw ?? x.avg_mw)]), Math.abs(y.net_import_avg_mw || 0));
+    const pos = (v) => 50 + (v / mx) * 50;
+    const drow = (nm, x, cls) => {
+      const r = el("div", "drow" + (cls ? " " + cls : "")); r.appendChild(el("span", "nm", nm));
+      const tk = el("span", "trk");
+      if (x.min_mw != null && x.max_mw != null) { const rg = el("span", "rng"); rg.style.left = pos(x.min_mw) + "%"; rg.style.width = (pos(x.max_mw) - pos(x.min_mw)) + "%"; tk.appendChild(rg); }
+      const fl = el("span", "fl" + (x.avg_mw < 0 ? " out" : "")); const a = pos(Math.min(0, x.avg_mw)), b = pos(Math.max(0, x.avg_mw)); fl.style.left = a + "%"; fl.style.width = Math.max(.5, b - a) + "%"; tk.appendChild(fl);
+      r.appendChild(tk); r.appendChild(el("span", "val", sgn(x.avg_mw)));
+      r.title = nm + ": average " + sgn(x.avg_mw) + " MW" + (x.min_mw != null ? ", range " + sgn(x.min_mw) + " to " + sgn(x.max_mw) : "");
+      im.appendChild(r);
     };
-    grp(tb, "Demand", 3);
+    for (const [k, x] of rows) drow(k, x);
+    if (y.net_import_avg_mw != null) drow("Total", { avg_mw: y.net_import_avg_mw }, "tot");
+    if (lines.length) { im.appendChild(el("div", "notes", "Individual lines")); for (const [k, x] of lines) drow(k, { avg_mw: x.avg_mw, min_mw: null, max_mw: null }); }
+    // transmission interfaces: peak flow as a share of the limit
+    const tr = $("transfers"); tr.replaceChildren();
+    for (const [k, lab] of [["CENTRAL EAST - VC", "Central East"], ["TOTAL EAST", "Total East"], ["UPNY CONED", "UPNY–ConEd"]]) {
+      const x = g(y, "transfers", k); if (!x) continue;
+      const m = el("div", "meter"); m.appendChild(el("span", "nm", lab)); m.appendChild(el("span", "val", x.max_pct_limit != null ? Math.round(x.max_pct_limit * 100) + "%" : "—"));
+      const tk = el("span", "trk"); const fl = el("span", "fl" + ((x.max_pct_limit || 0) >= 0.9 ? " hot" : "")); fl.style.width = Math.min(100, (x.max_pct_limit || 0) * 100) + "%"; tk.appendChild(fl); m.appendChild(tk);
+      m.appendChild(el("span", "s", "peak " + n0(x.max_mw) + " MW")); tr.appendChild(m);
+    }
+    if (!tr.children.length) tr.appendChild(el("div", "notes", "No interface data for this day."));
+    const cs = $("constraints"); cs.replaceChildren();
+    for (const c of (y.constraints || []).slice(0, 3)) {
+      const li = el("li"); li.appendChild(el("span", "nm", c.name.replace(/\s+\d+$/, "").replace(/\s+/g, " ")));
+      li.appendChild(el("span", "val", "$" + n0(c.peak))); li.appendChild(el("span", "s", c.intervals + " five-minute intervals binding")); li.appendChild(el("span", "s", "peak shadow price")); cs.appendChild(li);
+    }
+    if (!cs.children.length) cs.appendChild(el("li", "notes", "No binding constraints recorded."));
+    const kv = $("btmkv"); kv.replaceChildren();
+    const add = (k, v, sub) => { kv.appendChild(el("dt", "", k)); const dd = el("dd", "", v); if (sub) dd.appendChild(el("small", "", sub)); kv.appendChild(dd); };
+    if (y.btm_peak) { add("Peak output", n0(y.btm_peak.mw) + " MW", "hour starting " + y.btm_peak.at); add("Energy", y.btm_peak.gwh + " GWh"); }
+    const wb = g(y, "gen", "with_btm"); if (wb && wb.mix) add("Share of generation incl. BTM", pc(wb.mix["Behind-the-meter solar"]));
+    const lb = g(y, "load", "with_btm"); if (lb) { add("Energy used incl. BTM", lb.energy_gwh.toFixed(1) + " GWh"); add("Peak load incl. BTM", n0(lb.peak_mw) + " MW", "hour starting " + lb.peak_at); }
+    if (!kv.children.length) add("Estimates", "—", "not yet posted");
+  }
+  function renderStats(st) {
+    const tb = $("stattable"); tb.replaceChildren();
+    const t = (st && st.today) || null, y = (st && st.yesterday) || null; lastY = y;
+    if (!t && !y) { const tr = el("tr"); const td = el("td", "notes", "No daily summary yet. It fills in at the next check."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); return; }
+    $("statsasof").textContent = (t && t.date ? dayName(t.date) + ". " : "") + "NYISO's load forecast and day-ahead market, as of the " + fmtD(st.asof, true) + " check.";
+    $("gridasof").textContent = y && y.date ? "What actually happened in real time on " + dayName(y.date) + "." : "";
+    const tt = $("todaytiles"); tt.replaceChildren();
+    tile(tt, "Peak load forecast", n0(g(t, "load_fc", "peak_mw")), "MW", [g(t, "load_fc", "peak_at") ? "hour starting " + t.load_fc.peak_at + " " : "", delta(g(t, "load_fc", "peak_mw"), g(y, "load", "peak_mw"), (v) => n0(v) + " MW yesterday") || ""]);
+    tile(tt, "Energy forecast", g(t, "load_fc", "energy_gwh") == null ? "—" : t.load_fc.energy_gwh.toFixed(1), "GWh", [delta(g(t, "load_fc", "energy_gwh"), g(y, "load", "energy_gwh"), (v) => v.toFixed(1) + " GWh yesterday") || "", " vs. yesterday"]);
+    tile(tt, "Day-ahead average, NYC", usd(g(t, "da", "avg_J")), "", g(y, "rt", "avg_J") != null ? "yesterday real-time " + usd(y.rt.avg_J) : "");
+    tile(tt, "Day-ahead high", t && t.da ? "$" + n0(t.da.max) : "—", "", t && t.da ? "Zone " + t.da.max_zone + ", hour starting " + t.da.max_at : "");
+    renderPrices(t, y);
+    if (y) { renderRibbon(y); renderGrid(y); }
+    // full comparison table, folded under the cards
+    const grp = (txt) => { const tr = el("tr", "grp"); const td = el("td", "", txt); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); };
+    const row2 = (label, ft, fy) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(ft(t || {})); tr.appendChild(fy(y || {})); tb.appendChild(tr); };
+    const at = (v, when) => cell(v, when ? "hour starting " + when : "");
+    grp("Demand");
     row2("Energy (GWh)", (d) => cell(g(d, "load_fc", "energy_gwh") == null ? "—" : d.load_fc.energy_gwh.toFixed(1)), (d) => cell(g(d, "load", "energy_gwh") == null ? "—" : d.load.energy_gwh.toFixed(1)));
     row2("Peak load (MW)", (d) => at(n0(g(d, "load_fc", "peak_mw")), g(d, "load_fc", "peak_at")), (d) => at(n0(g(d, "load", "peak_mw")), g(d, "load", "peak_at")));
     row2("Lowest load (MW)", (d) => at(n0(g(d, "load_fc", "min_mw")), g(d, "load_fc", "min_at")), (d) => at(n0(g(d, "load", "min_mw")), g(d, "load", "min_at")));
-    grp(tb, "Prices ($/MWh)", 3);
-    for (const [k, z] of [["avg_J", "J"], ["avg_K", "K"], ["avg_A", "A"]])
-      row2("Average, Zone " + z, (d) => cell(usd(g(d, "da", k))), (d) => cell(usd(g(d, "rt", k))));
+    grp("Prices ($/MWh)");
+    for (const [k, z] of [["avg_J", "J"], ["avg_K", "K"], ["avg_A", "A"]]) row2("Average, Zone " + z, (d) => cell(usd(g(d, "da", k))), (d) => cell(usd(g(d, "rt", k))));
     row2("Highest hour", (d) => cell(d.da ? "$" + n0(d.da.max) : "—", d.da ? "Zone " + d.da.max_zone + ", " + d.da.max_at : ""), (d) => cell(d.rt ? "$" + n0(d.rt.max) : "—", d.rt ? "Zone " + d.rt.max_zone + ", " + d.rt.max_at : ""));
     row2("Lowest hour", (d) => cell(d.da ? "$" + n0(d.da.min) : "—", d.da ? "Zone " + d.da.min_zone + ", " + d.da.min_at : ""), (d) => cell(d.rt ? "$" + n0(d.rt.min) : "—", d.rt ? "Zone " + d.rt.min_zone + (d.rt.min_at ? ", " + d.rt.min_at : "") : ""));
-    if (!y) return;
-    grp(yb, "Generation", 2);
-    row1("In-state generation (GWh)", (d) => cell(g(d, "gen", "energy_gwh") == null ? "—" : d.gen.energy_gwh.toFixed(1)));
-    mixRow("Fuel mix", g(y, "gen", "mix"), g(y, "gen", "energy_gwh"), g(y, "gen", "zero_carbon"));
-    const hasB = !!(g(y, "gen", "with_btm") || g(y, "load", "with_btm"));
-    const hasS = g(y, "gen", "mix", "Solar") != null;
-    for (const k of Object.keys(MIXC)) { if (k === "Behind-the-meter solar" || (k === "Solar" && !hasS)) continue; row1(k === "Solar" ? "Solar (grid-scale)" : k, (d) => cell(pc(g(d, "gen", "mix", k)), hasB && g(d, "gen", "with_btm", "mix", k) != null ? "incl. BTM: " + pc(g(d, "gen", "with_btm", "mix", k)) : "")); }
-    row1("Zero-carbon share", (d) => { const z = g(d, "gen", "with_btm", "zero_carbon"); return cell(pc(g(d, "gen", "zero_carbon")), z != null ? "incl. BTM: " + pc(z) : ""); });
-    grp(yb, "Behind-the-meter (BTM) solar", 2);
-    row1("BTM solar peak", (d) => cell(d.btm_peak ? n0(d.btm_peak.mw) + " MW" : "—", d.btm_peak ? d.btm_peak.at + " · " + d.btm_peak.gwh + " GWh" : "not yet posted"));
-    if (hasB) {
-      row1("BTM share of generation", (d) => cell(pc(g(d, "gen", "with_btm", "mix", "Behind-the-meter solar"))));
-      row1("Generation incl. BTM (GWh)", (d) => { const x = g(d, "gen", "with_btm"); return cell(x ? x.energy_gwh.toFixed(1) : "—"); });
-      mixRow("Fuel mix incl. BTM", g(y, "gen", "with_btm", "mix"), g(y, "gen", "with_btm", "energy_gwh"), g(y, "gen", "with_btm", "zero_carbon"));
-      row1("Energy used incl. BTM (GWh)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? x.energy_gwh.toFixed(1) : "—"); });
-      row1("Peak load incl. BTM (MW)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? n0(x.peak_mw) : "—", x ? "hour starting " + x.peak_at : ""); });
-      row1("Lowest load incl. BTM (MW)", (d) => { const x = g(d, "load", "with_btm"); return cell(x ? n0(x.min_mw) : "—", x ? "hour starting " + x.min_at : ""); });
-    }
-    grp(yb, "Net imports (average MW, + into New York)", 2);
-    for (const k of ["Hydro-Québec", "Ontario", "PJM", "New England"]) row1(k, (d) => { const x = g(d, "imports", k); return cell(x ? sgn(x.avg_mw) : "—", x ? "range " + sgn(x.min_mw) + " to " + sgn(x.max_mw) : ""); });
-    row1("Total net imports", (d) => cell(sgn(d.net_import_avg_mw)));
-    for (const k of ["CHPE", "Neptune", "Cross-Sound"]) row1(k + " line", (d) => { const x = g(d, "lines", k); return cell(x ? sgn(x.avg_mw) : "—", x ? "max " + sgn(x.max_mw) : ""); });
-    grp(yb, "Transmission", 2);
-    for (const [k, lab] of [["CENTRAL EAST - VC", "Central East peak"], ["TOTAL EAST", "Total East peak"], ["UPNY CONED", "UPNY–ConEd peak"]])
-      row1(lab, (d) => { const x = g(d, "transfers", k); return cell(x ? n0(x.max_mw) + " MW" : "—", x && x.max_pct_limit != null ? Math.round(x.max_pct_limit * 100) + "% of limit" : ""); });
-    row1("Most-binding constraint", (d) => { const c = (d.constraints || [])[0]; return cell(c ? c.name.replace(/\s+\d+$/, "").replace(/\s+/g, " ") : "—", c ? c.intervals + " five-min intervals · peak $" + n0(c.peak) : ""); });
-    grp(yb, "Day-ahead vs. real-time (yesterday)", 2);
-    row1("Day-ahead avg, Zone J", (d) => cell(usd(g(d, "da", "avg_J")), d.rt && d.da && d.da.avg_J != null ? "real-time " + usd(d.rt.avg_J) : ""));
-    row1("Day-ahead avg, Zone A", (d) => cell(usd(g(d, "da", "avg_A")), d.rt && d.da && d.da.avg_A != null ? "real-time " + usd(d.rt.avg_A) : ""));
-    const lg = $("mixlegend"); lg.replaceChildren();
-    for (const [k, v] of Object.entries(MIXC)) { if ((k === "Behind-the-meter solar" && !hasB) || (k === "Solar" && !hasS)) continue; const sp = el("span"); const i = el("i"); i.style.background = "var(" + v + ")"; sp.appendChild(i); sp.appendChild(document.createTextNode(k)); lg.appendChild(sp); }
   }
-
-
 
   async function setupDownload(db) {
     const dl = await claude.use("downloads");
