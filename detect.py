@@ -451,6 +451,20 @@ def main(sp, cp, op, now):
                         p2 = ws.loc[ws.t.idxmax()]; record("ws_h", p2.t, p2.h, lambda a, b: a > b, "wind + solar incl. behind-the-meter", mw, 0)
                     if len(ws) >= 22: record("ws_d", ws.t.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily wind + solar energy incl. behind-the-meter", mwh, 0)
                 if len(bh) >= 22: record("btm_d", bh.v.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily behind-the-meter solar energy (NYISO estimate)", mwh, 0)
+                if fy is not None:
+                    # Renewable share and wind + solar share, both counting behind-the-meter solar (in generation and in the total).
+                    fwide = fuel_wide(fy); hk = (fwide.index - pd.Timedelta(seconds=1)).floor("h")
+                    wh = fwide.groupby(hk).mean()[fwide.groupby(hk).size() >= 10]
+                    wh = wh.join(bh.set_index("h").v.rename("BTM"), how="inner")
+                    if len(wh):
+                        sol = wh["Solar"] if "Solar" in wh else 0
+                        totb = wh[[c for c in FUELS + ["Solar"] if c in wh]].sum(axis=1) + wh.BTM
+                        ren = wh[[c for c in ["Wind", "Hydro", "Other Renewables", "Solar"] if c in wh]].sum(axis=1) + wh.BTM
+                        wsb = wh["Wind"] + sol + wh.BTM
+                        for key, num, lab in (("ren_share", ren, "renewable share incl. behind-the-meter solar"), ("wsb_share", wsb, "wind + solar share incl. behind-the-meter solar")):
+                            sh = (num / totb).rename("v").reset_index().rename(columns={"index": "h"}); sh.columns = ["h", "v"]
+                            for r in sh.sort_values("v", ascending=False).itertuples(): record(key + "_h", r.v, r.h, lambda a, b: a > b, "hourly " + lab, pctf, 0)
+                            if len(wh) >= 22: record(key + "_d", num.sum() / totb.sum(), pd.Timestamp(yday), lambda a, b: a > b, "daily " + lab, pctf, 0)
             ly = days("load", yday, yday)
             if ly is not None:
                 nd = nyca_hourly(ly); nd = nd[nd.h.dt.date == yday]

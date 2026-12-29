@@ -250,7 +250,7 @@ a { color: var(--accent); }
       <li><b>Reserve shortage</b><span>10-minute spinning reserve price averaging over $500/MWh for an hour. About 14 days in two years.</span></li>
       <li><b>High demand</b><span>NYCA load above 30,000 MW in summer or 24,000 MW in winter, with the last time it was this high.</span></li>
       <li><b>Demand forecast</b><span>NYISO's forecast for the next five days shows a peak above 29,000 MW (May–Sep) or 23,000 MW (Nov–Mar). A few days' warning before heat waves and cold snaps; repeats only if the forecast rises 3% or after three days.</span></li>
-      <li><b>Records</b><span>Hourly and daily: all-time and winter statewide load, NYC load, wind, grid-scale solar, behind-the-meter solar, wind plus solar, and zero-carbon share since Indian Point closed. Hourly only: lowest midday load and other renewables.</span></li>
+      <li><b>Records</b><span>Hourly and daily: all-time and winter statewide load, NYC load, wind, grid-scale solar, behind-the-meter solar, wind plus solar, renewable share and wind + solar share (both counting behind-the-meter solar), and zero-carbon share since Indian Point closed. Hourly only: lowest midday load and other renewables.</span></li>
       <li><b>Nuclear trip</b><span>Statewide nuclear output falling more than 400 MW within 20 minutes.</span></li>
       <li><b>Emergencies</b><span>A Major Emergency declaration, or emergency capacity requests to neighboring systems.</span></li>
       <li><b>New binding constraint</b><span>A transmission facility binding at a shadow price of $500 or more that hadn't bound at all in the prior two years.</span></li>
@@ -277,7 +277,9 @@ a { color: var(--accent); }
     wind_h: ["Wind output (hourly)", "mw"], wind_d: ["Wind energy (one day)", "mwh"],
     oren_h: ["Other Renewables (included grid solar until NYISO split it out)", "mw"], solar_h: ["Grid-scale solar (hourly; before Nov 23, 2026 estimated)", "mw"], solar_d: ["Grid-scale solar energy (one day; before Nov 23, 2026 estimated)", "mwh"], btm_h: ["Behind-the-meter solar (NYISO estimate)", "mw"], btm_d: ["Behind-the-meter solar energy (one day, NYISO estimate)", "mwh"],
     ws_h: ["Wind + solar incl. behind-the-meter (hourly)", "mw"], ws_d: ["Wind + solar incl. behind-the-meter (one day)", "mwh"], zc_share_h: ["Zero-carbon share, hourly (since May 2021)", "pct"],
-    zc_share_d: ["Zero-carbon share, daily (since May 2021)", "pct"]
+    zc_share_d: ["Zero-carbon share, daily (since May 2021)", "pct"],
+    ren_share_h: ["Renewable share incl. BTM solar (hourly)", "pct"], ren_share_d: ["Renewable share incl. BTM solar (one day)", "pct"],
+    wsb_share_h: ["Wind + solar share incl. BTM solar (hourly)", "pct"], wsb_share_d: ["Wind + solar share incl. BTM solar (one day)", "pct"]
   };
   const fmtV = (v, k) => k === "pct" ? (v * 100).toFixed(1) + "%" : Math.round(v).toLocaleString("en-US") + (k === "mwh" ? " MWh" : " MW");
   const fmtD = (s, withTime) => { const d = new Date(s); if (isNaN(d)) return String(s);
@@ -311,7 +313,7 @@ a { color: var(--accent); }
   const RECGROUPS = [
     ["Demand", ["nyca_load_h", "nyca_d", "nyca_winter_load_h", "nyca_winter_d", "nyc_load_h", "nyc_d", "midday_low_load_h"]],
     ["Wind and solar", ["wind_h", "wind_d", "solar_h", "solar_d", "btm_h", "btm_d", "ws_h", "ws_d"]],
-    ["Zero-carbon share", ["zc_share_h", "zc_share_d"]]
+    ["Shares of generation", ["ren_share_h", "ren_share_d", "wsb_share_h", "wsb_share_d", "zc_share_h", "zc_share_d"]]
   ];
   const RECNAME = {
     nyca_load_h: ["All-time peak load", "statewide, hourly"], nyca_d: ["All-time peak energy use", "statewide, one day"],
@@ -322,7 +324,9 @@ a { color: var(--accent); }
     solar_h: ["Grid-scale solar", "hourly"], solar_d: ["Grid-scale solar", "one day"],
     btm_h: ["Behind-the-meter solar", "hourly, NYISO estimate"], btm_d: ["Behind-the-meter solar", "one day, NYISO estimate"],
     ws_h: ["Wind + all solar", "hourly"], ws_d: ["Wind + all solar", "one day"],
-    zc_share_h: ["Zero-carbon share", "hourly, since May 2021"], zc_share_d: ["Zero-carbon share", "one day, since May 2021"]
+    zc_share_h: ["Zero-carbon share", "hourly, since May 2021"], zc_share_d: ["Zero-carbon share", "one day, since May 2021"],
+    ren_share_h: ["Renewable share", "hourly, incl. BTM solar"], ren_share_d: ["Renewable share", "one day, incl. BTM solar"],
+    wsb_share_h: ["Wind + solar share", "hourly, incl. BTM solar"], wsb_share_d: ["Wind + solar share", "one day, incl. BTM solar"]
   };
   const hourOf = (s) => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric" }); };
   function renderRecords(top, rec) {
@@ -348,7 +352,7 @@ a { color: var(--accent); }
       g.appendChild(cards); box.appendChild(g);
     }
     if (!any) { box.appendChild(el("div", "empty", "No records loaded yet.")); return; }
-    box.appendChild(el("p", "notes", "Hourly values are the average of the hour's 5-minute readings; the time shown is the hour's start. Grid-scale solar before Nov 23, 2026 is estimated: NYISO counted it inside \u201cOther Renewables\u201d until then. Load records cover 2001 on, wind and zero-carbon 2015 on, behind-the-meter solar 2020 on."));
+    box.appendChild(el("p", "notes", "Hourly values are the average of the hour's 5-minute readings; the time shown is the hour's start. Grid-scale solar before Nov 23, 2026 is estimated: NYISO counted it inside \u201cOther Renewables\u201d until then. Renewable share counts wind, hydro, grid solar, other renewables and behind-the-meter solar, divided by in-state generation plus behind-the-meter solar; wind + solar share uses the same total. Load records cover 2001 on, wind and zero-carbon 2015 on, behind-the-meter solar and both shares that include it late 2020 on."));
   }
 
   // Tabs: one panel at a time; the choice is kept in the address (#records) so a link can open a tab.
