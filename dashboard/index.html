@@ -90,6 +90,30 @@ table.cmp th { white-space: normal; }
 td .sub2 { display: block; font-size: 12px; color: var(--muted); font-family: var(--f-body); }
 .mixbar { display: flex; gap: 2px; height: 14px; border-radius: 3px; overflow: hidden; background: var(--surface); }
 .mixbar span { display: block; height: 100%; }
+.tabs { position: sticky; top: 0; margin-top: -12px !important; z-index: 5; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: -8px -16px 0; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 500 14px var(--f-body); cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--ink); background: var(--surface); }
+.tab[aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tab .n { margin-left: 6px; font: 500 11px var(--f-mono); color: var(--muted); }
+[role="tabpanel"][hidden] { display: none !important; }
+.panel { min-width: 0; }
+#p-about { display: grid; gap: 28px; }
+#recgroups { display: grid; gap: 18px; margin-top: 14px; }
+.recgrp { display: grid; gap: 10px; }
+.recgrp h3 { margin: 6px 0 0; }
+.reccards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.rc { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
+.rc .nm { font-weight: 600; font-size: 14px; }
+.rc .nm span { font-weight: 400; color: var(--muted); }
+.rc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rc li { display: grid; grid-template-columns: 22px minmax(0, 1fr) max-content; gap: 8px; align-items: baseline; font-size: 14px; }
+.rc li .rk { font: 500 12px var(--f-mono); color: var(--muted); }
+.rc li .v { font: 500 14px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.rc li .t { color: var(--muted); font-size: 13px; }
+.rc li.first .v { font-weight: 600; }
+.rc li .est { font: 11px var(--f-mono); color: var(--muted); margin-left: 4px; }
 .mixbtn { display: block; width: 100%; padding: 4px 0 0; margin: 0; background: none; border: 0; cursor: pointer; text-align: right; color: var(--accent); font: 500 12px var(--f-body); }
 .mixbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .mixbtn .hint { display: inline-block; margin-top: 4px; }
@@ -152,13 +176,22 @@ a { color: var(--accent); }
     </div>
   </header>
 
-  <section id="alerts">
+  <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
+    <button class="tab" role="tab" id="tab-alerts" aria-controls="p-alerts" data-tab="alerts">Alerts<span class="n" id="alerttabn"></span></button>
+    <button class="tab" role="tab" id="tab-today" aria-controls="p-today" data-tab="today">Today</button>
+    <button class="tab" role="tab" id="tab-grid" aria-controls="p-grid" data-tab="grid">Yesterday's grid</button>
+    <button class="tab" role="tab" id="tab-chpe" aria-controls="p-chpe" data-tab="chpe">CHPE</button>
+    <button class="tab" role="tab" id="tab-records" aria-controls="p-records" data-tab="records">Records</button>
+    <button class="tab" role="tab" id="tab-about" aria-controls="p-about" data-tab="about">How it works</button>
+  </nav>
+
+  <section id="p-alerts" class="panel" role="tabpanel" aria-labelledby="tab-alerts">
     <div class="alerthead"><h2>Alerts <span class="count" id="alertcount"></span></h2><span><button class="btn" id="dlcsv" type="button" hidden>Download all alerts (CSV)</button> <span class="dlmsg" id="dlmsg"></span></span></div>
     <div class="feed" id="feed"><div class="empty">Loading alerts…</div></div>
     <div class="notes" id="lastnotes"></div>
   </section>
 
-  <section id="today">
+  <section id="p-today" class="panel" role="tabpanel" aria-labelledby="tab-today" hidden>
     <h2>Today and yesterday</h2>
     <div class="asof" id="statsasof">Loading…</div>
     <div class="tablewrap">
@@ -167,7 +200,11 @@ a { color: var(--accent); }
         <tbody id="stattable"><tr><td colspan="3" class="notes">Loading…</td></tr></tbody>
       </table>
     </div>
-    <h2 style="margin-top:18px">Yesterday's grid</h2>
+  </section>
+
+  <section id="p-grid" class="panel" role="tabpanel" aria-labelledby="tab-grid" hidden>
+    <h2>Yesterday's grid</h2>
+    <div class="asof" id="gridasof"></div>
     <div class="tablewrap">
       <table class="cmp one">
         <tbody id="ytable"><tr><td colspan="2" class="notes">Loading…</td></tr></tbody>
@@ -176,7 +213,7 @@ a { color: var(--accent); }
     <div class="legend" id="mixlegend"></div>
   </section>
 
-  <section id="chpe">
+  <section id="p-chpe" class="panel" role="tabpanel" aria-labelledby="tab-chpe" hidden>
     <h2>CHPE performance</h2>
     <p class="sub" id="chpesub">Champlain Hudson Power Express: 1,250 MW from Québec into New York City (Zone J). From NYISO's scheduled flows. Capacity factor is average flow divided by 1,250 MW.</p>
     <div class="tiles" id="chpetiles"><div class="empty">Loading…</div></div>
@@ -194,16 +231,15 @@ a { color: var(--accent); }
     </details>
   </section>
 
-  <section id="records">
-    <h2>Records being tracked</h2>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Record</th><th class="num">Value</th><th>Set</th></tr></thead>
-        <tbody id="rectable"><tr><td colspan="3" class="notes">Loading…</td></tr></tbody>
-      </table>
+  <section id="p-records" class="panel" role="tabpanel" aria-labelledby="tab-records" hidden>
+    <div>
+      <h2>Records: top three</h2>
+      <p class="sub">The three best days on record for each measure, one entry per day. Hourly measures show the best hour of that day. A new #1 sends a record alert.</p>
     </div>
+    <div id="recgroups"><div class="empty">Loading…</div></div>
   </section>
 
+  <div id="p-about" class="panel" role="tabpanel" aria-labelledby="tab-about" hidden>
   <section id="triggers">
     <h2>What triggers an alert</h2>
     <p class="sub">Thresholds set from 2023–2026 data so alerts come about once a week on average, in clusters during heat waves and cold snaps. Each alert gives the last time something comparable happened.</p>
@@ -227,6 +263,7 @@ a { color: var(--accent); }
     <p class="sub">The detector run on past days, to show what it would have sent. These are not live alerts.</p>
     <div class="feed" id="exfeed"><div class="empty">Loading…</div></div>
   </section>
+  </div>
 
   <footer>Data: NYISO Market &amp; Operational Data (<a href="https://mis.nyiso.com/public/">mis.nyiso.com/public</a>) — real-time and day-ahead zonal LBMP, actual load, fuel mix, behind-the-meter solar estimates, ancillary service prices, limiting constraints, interface flows and real-time events. Times are New York local.</footer>
 </div>
@@ -270,19 +307,75 @@ a { color: var(--accent); }
     }
   }
 
-  function renderRecords(rec) {
-    const tb = $("rectable"); tb.replaceChildren();
-    const keys = Object.keys(REC).filter((k) => rec && rec[k]);
-    if (!keys.length) { const tr = el("tr"); const td = el("td", "notes", "No records loaded yet."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); return; }
-    for (const k of keys) {
-      const [label, kind] = REC[k]; const [v, t] = rec[k];
-      const tr = el("tr");
-      tr.appendChild(el("td", "", label));
-      tr.appendChild(el("td", "num", fmtV(v, kind)));
-      tr.appendChild(el("td", "mono", fmtD(t, false)));
-      tb.appendChild(tr);
+  // Records tab: top three days per measure (state "top"), falling back to the #1 record only.
+  const RECGROUPS = [
+    ["Demand", ["nyca_load_h", "nyca_d", "nyca_winter_load_h", "nyca_winter_d", "nyc_load_h", "nyc_d", "midday_low_load_h"]],
+    ["Wind and solar", ["wind_h", "wind_d", "solar_h", "solar_d", "btm_h", "btm_d", "ws_h", "ws_d"]],
+    ["Zero-carbon share", ["zc_share_h", "zc_share_d"]]
+  ];
+  const RECNAME = {
+    nyca_load_h: ["Statewide peak load", "hourly, all-time"], nyca_d: ["Statewide energy use", "one day, all-time"],
+    nyca_winter_load_h: ["Statewide peak load", "hourly, winter"], nyca_winter_d: ["Statewide energy use", "one day, winter"],
+    nyc_load_h: ["NYC (Zone J) peak load", "hourly"], nyc_d: ["NYC (Zone J) energy use", "one day"],
+    midday_low_load_h: ["Lowest midday statewide load", "10am–4pm hours"],
+    wind_h: ["Wind", "hourly"], wind_d: ["Wind", "one day"],
+    solar_h: ["Grid-scale solar", "hourly"], solar_d: ["Grid-scale solar", "one day"],
+    btm_h: ["Behind-the-meter solar", "hourly, NYISO estimate"], btm_d: ["Behind-the-meter solar", "one day, NYISO estimate"],
+    ws_h: ["Wind + all solar", "hourly"], ws_d: ["Wind + all solar", "one day"],
+    zc_share_h: ["Zero-carbon share", "hourly, since May 2021"], zc_share_d: ["Zero-carbon share", "one day, since May 2021"]
+  };
+  const hourOf = (s) => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric" }); };
+  function renderRecords(top, rec) {
+    const box = $("recgroups"); box.replaceChildren();
+    const get = (k) => (top && Array.isArray(top[k]) && top[k].length) ? top[k] : (rec && rec[k] ? [rec[k]] : null);
+    let any = false;
+    for (const [gname, keys] of RECGROUPS) {
+      const ks = keys.filter(get); if (!ks.length) continue; any = true;
+      const g = el("div", "recgrp"); g.appendChild(el("h3", "", gname));
+      const cards = el("div", "reccards");
+      for (const k of ks) {
+        const [nm, sub] = RECNAME[k]; const kind = REC[k] ? REC[k][1] : "mw"; const daily = k.endsWith("_d");
+        const c = el("div", "rc"); const h = el("div", "nm", nm + " "); h.appendChild(el("span", "", sub)); c.appendChild(h);
+        const ol = el("ol");
+        get(k).slice(0, 3).forEach(([v, t], i) => {
+          const li = el("li", i === 0 ? "first" : ""); li.appendChild(el("span", "rk", "#" + (i + 1)));
+          const when = el("span", "t", fmtD(t, false) + (daily ? "" : " · " + hourOf(t)));
+          if ((k === "solar_h" || k === "solar_d") && String(t) < "2026-11-23") when.appendChild(el("span", "est", "est."));
+          li.appendChild(when); li.appendChild(el("span", "v", fmtV(v, kind))); ol.appendChild(li);
+        });
+        c.appendChild(ol); cards.appendChild(c);
+      }
+      g.appendChild(cards); box.appendChild(g);
     }
+    if (!any) { box.appendChild(el("div", "empty", "No records loaded yet.")); return; }
+    box.appendChild(el("p", "notes", "Hourly values are the average of the hour's 5-minute readings; the time shown is the hour's start. Grid-scale solar before Nov 23, 2026 is estimated: NYISO counted it inside \u201cOther Renewables\u201d until then. Load records cover 2001 on, wind and zero-carbon 2015 on, behind-the-meter solar 2020 on."));
   }
+
+  // Tabs: one panel at a time; the choice is kept in the address (#records) so a link can open a tab.
+  const TABS = ["alerts", "today", "grid", "chpe", "records", "about"];
+  function showTab(name, focus) {
+    if (!TABS.includes(name)) name = "alerts";
+    for (const t of TABS) {
+      const b = $("tab-" + t), p = $("p-" + t); const on = t === name;
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; p.hidden = !on;
+    }
+    if (focus) $("tab-" + name).focus();
+    const hd = document.querySelector("header"), navTop = hd.offsetTop + hd.offsetHeight; if (window.scrollY > navTop) window.scrollTo(0, navTop);
+    const bar = $("tabs"), tb = $("tab-" + name);  // keep the chosen tab visible in the scrolling bar without moving the page
+    if (tb.offsetLeft < bar.scrollLeft) bar.scrollLeft = tb.offsetLeft - 16;
+    else if (tb.offsetLeft + tb.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = tb.offsetLeft + tb.offsetWidth - bar.clientWidth + 16;
+    try { if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name); } catch (e) {}
+    if (name === "chpe" && chpeData) renderChpe();
+  }
+  $("tabs").addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) showTab(b.dataset.tab); });
+  $("tabs").addEventListener("keydown", (e) => {
+    const i = TABS.findIndex((t) => $("tab-" + t).getAttribute("aria-selected") === "true");
+    const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k == null && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault(); const n = e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + k + TABS.length) % TABS.length; showTab(TABS[n], true);
+  });
+  window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+  let chpeData = null;
+  showTab(location.hash.slice(1));
 
   function renderRun(r) {
     if (!r) { $("lastrun").textContent = "No checks yet"; return; }
@@ -310,6 +403,7 @@ a { color: var(--accent); }
     const t = (st && st.today) || null, y = (st && st.yesterday) || null;
     if (!t && !y) { const tr = el("tr"); const td = el("td", "notes", "No daily summary yet. It fills in at the next check."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); return; }
     $("statsasof").textContent = "As of the check at " + fmtD(st.asof, true) + ". Today is NYISO's load forecast and day-ahead market; yesterday is what actually happened in real time.";
+    $("gridasof").textContent = y && y.date ? "Actual real-time results for " + new Date(y.date + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + "." : "";
     const g = (o, ...k) => k.reduce((x, z) => (x == null ? undefined : x[z]), o);
     const grp = (body, txt, span) => { const tr = el("tr", "grp"); const td = el("td", "", txt); td.colSpan = span; tr.appendChild(td); body.appendChild(tr); };
     const row2 = (label, ft, fy) => { const tr = el("tr"); tr.appendChild(el("td", "", label)); tr.appendChild(ft(t || {})); tr.appendChild(fy(y || {})); tb.appendChild(tr); };
@@ -462,7 +556,6 @@ a { color: var(--accent); }
   // ---- CHPE performance
   const pct0 = (v) => v == null ? "—" : Math.round(v * 100) + "%";
   const h1 = (v) => v == null ? "—" : (Math.round(v * 10) / 10).toLocaleString("en-US");
-  let chpeData = null;
   function barPath(x, y0, w, h, r) {
     if (h <= 0) return "";
     r = Math.min(r, w / 2, h);
@@ -538,10 +631,14 @@ a { color: var(--accent); }
     db.collection("alerts").orderBy("ts", "desc").limit(200).onSnapshot((s) => {
       if (!s.metadata.fromCache) clearTimeout(timer);
       $("alertcount").textContent = s.size ? s.size + " so far" : "";
+      const wk = s.docs.filter((d) => Date.now() - new Date((d.data() || {}).ts) < 7 * 864e5).length;
+      $("alerttabn").textContent = wk ? String(wk) : ""; $("tab-alerts").setAttribute("aria-label", "Alerts" + (wk ? ", " + wk + " in the past week" : ""));
       renderFeed($("feed"), s.docs, "No alerts yet. Quiet is normal: most weeks have zero or one.");
     }, (e) => { clearTimeout(timer); $("feed").replaceChildren(el("div", "empty", "Couldn't load alerts (" + e.code + ").")); });
     db.collection("examples").orderBy("ts", "desc").limit(50).onSnapshot((s) => renderFeed($("exfeed"), s.docs, "No examples stored."), () => {});
-    db.doc("state/main").onSnapshot((s) => renderRecords(s.exists ? (s.data() || {}).records : null), () => {});
+    db.doc("state/main").onSnapshot((s) => { const d = s.exists ? (s.data() || {}) : {}; let top = null;
+      try { top = JSON.parse(d.json || "{}").top || null; } catch (e) {}
+      renderRecords(top, d.records || null); }, () => {});
     db.doc("stats/daily").onSnapshot((s) => { const d = s.exists ? s.data() : null; renderStats(d); chpeData = d && d.chpe; renderChpe(); }, () => {});
     setupDownload(db);
     setupRunNow();

@@ -116,7 +116,8 @@ def zone_hourly_hit(zone, thr, op):
     return f
 
 def nyca_hourly(load):
-    l = load[load.zone.isin(ZN)].groupby("ts").v.agg(["sum", "count"]).reset_index()
+    # On the fall-back DST day NYISO repeats the 1am timestamps; summing both copies would double that hour's load.
+    l = load[load.zone.isin(ZN)].drop_duplicates(["ts", "zone"]).groupby("ts").v.agg(["sum", "count"]).reset_index()
     l = l[l["count"] >= 11].rename(columns={"sum": "v"})
     return hourly(l, "v")
 
@@ -289,7 +290,20 @@ def main(sp, cp, op, now):
         cool[key] = now.isoformat(timespec="minutes")
         alerts.append({"id": re.sub(r"[^A-Za-z0-9_-]+", "-", f"{typ}-{key}")[:100] + f"-{pd.Timestamp(t):%Y%m%d%H%M}", "ts": pd.Timestamp(t).isoformat(timespec="minutes"),
                        "type": typ, "title": title, "detail": detail, "severity": sev})
+    TOP = st.setdefault("top", {})
+    def rank(key, val, t, better):
+        """Keep the three best days for each record (one entry per calendar day) for the dashboard's Records tab."""
+        lst = TOP.setdefault(key, []); ts = pd.Timestamp(t).isoformat(timespec="minutes"); v = round(float(val), 3)
+        same = [i for i, e in enumerate(lst) if e[1][:10] == ts[:10]]
+        if same:
+            if better(val, lst[same[0]][0]): lst[same[0]] = [v, ts]
+        else: lst.append([v, ts])
+        for i in range(len(lst)):  # tiny insertion sort, best first
+            for j in range(i + 1, len(lst)):
+                if better(lst[j][0], lst[i][0]): lst[i], lst[j] = lst[j], lst[i]
+        del lst[3:]
     def record(key, val, t, better, label, fmt, cool_h=12):
+        rank(key, val, t, better)
         old = R.get(key)
         if old is None or better(val, old[0]):
             est = " (estimated: before Nov 23, 2026 NYISO counted grid solar inside 'Other Renewables')" if key in ("solar_h", "solar_d") and old and old[1] < "2026-11-23" else ""
